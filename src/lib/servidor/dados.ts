@@ -1,11 +1,18 @@
 import 'server-only';
 // Leituras e a geração das cobranças. Toda função pública confere a sessão
 // antes de tocar no banco (exceto as do cron, que tem a própria chave).
+//
+// As leituras das telas (painel, pacientes, cobranças) ficam em `'use cache: private'`:
+// o resultado não é guardado no servidor, mas vai junto no pré-carregamento dos links
+// (App Shell), então trocar de página já encontra os dados no aparelho. Toda ação chama
+// `refresh()`, que limpa esse cache do aparelho na hora.
 import type { Client, Row } from '@libsql/client';
+import { cacheLife } from 'next/cache';
+import { redirect } from 'next/navigation';
 import { vencimentosEntre, type Agenda } from '@/lib/agenda';
 import { montarMapaCalor, segundaDaSemana, type MapaCalor } from '@/lib/mapa-calor';
 import { montarPerfil, type Perfil } from '@/lib/perfil';
-import { fimDoMes, hoje as hojeSP, inicioDoMes, mesDe, somarDias, somarMesesAoMes } from '@/lib/calendario';
+import { fimDoMes, horaAgora, hoje as hojeSP, inicioDoMes, mesDe, mesValido, somarDias, somarMesesAoMes } from '@/lib/calendario';
 import {
   CONFIG_PADRAO,
   type Cobranca,
@@ -15,7 +22,13 @@ import {
   type Paciente,
 } from '@/lib/dominio';
 import { banco, novoId } from './banco';
-import { exigirSessao } from './sessao';
+import { exigirSessao, logado } from './sessao';
+
+/**
+ * Quanto o aparelho guarda uma tela pré-carregada: 5 minutos é o mínimo para entrar no
+ * App Shell dos links (`cacheLife`, perfil `minutes`). As ações limpam antes disso.
+ */
+const VIDA_TELA = 'minutes';
 
 // ─── Linhas do banco para o modelo ──────────────────────────────────────
 
@@ -139,6 +152,27 @@ export async function sincronizarCobrancas(db: Client, ate: string) {
   }
 }
 
+/**
+ * `sincronizarCobrancas` para as leituras das telas: uma vez por horizonte a cada 5 minutos
+ * nesta instância (e uma só quando a casca e a página leem juntas). As ações que criam ou
+ * mudam paciente já geram as cobranças dele, e o cron sincroniza todo dia; aqui só falta
+ * acompanhar o horizonte que anda com o mês.
+ */
+const sincronizadas = new Map<string, { quando: number; feito: Promise<void> }>();
+const SINCRONIA_MS = 5 * 60 * 1000;
+
+export function garantirCobrancas(db: Client, ate: string): Promise<void> {
+  const agora = Date.now();
+  const anterior = sincronizadas.get(ate);
+  if (anterior && agora - anterior.quando < SINCRONIA_MS) return anterior.feito;
+  const feito = sincronizarCobrancas(db, ate).catch(erro => {
+    sincronizadas.delete(ate);
+    throw erro;
+  });
+  sincronizadas.set(ate, { quando: agora, feito });
+  return feito;
+}
+
 // ─── Painel ─────────────────────────────────────────────────────────────
 
 export interface ResumoMes {
@@ -152,6 +186,8 @@ export interface ResumoMes {
 
 export interface DadosPainel {
   hoje: string;
+  /** Hora (0 a 23) em São Paulo, para a saudação. */
+  hora: number;
   config: Configuracoes;
   atrasadas: Cobranca[];
   deHoje: Cobranca[];
@@ -190,10 +226,16 @@ async function resumoDoMes(db: Client, mes: string): Promise<ResumoMes> {
 }
 
 export async function lerPainel(): Promise<DadosPainel> {
-  await exigirSessao();
+  return (await telaPainel()) ?? redirect('/entrar');
+}
+
+async function telaPainel(): Promise<DadosPainel | null> {
+  'use cache: private';
+  cacheLife(VIDA_TELA);
+  if (!(await logado())) return null;
   const db = await banco();
   const hojeIso = hojeSP();
-  await sincronizarCobrancas(db, horizontePadrao(hojeIso));
+  await garantirCobrancas(db, horizontePadrao(hojeIso));
 
   const emAberto = `${SELECT_COBRANCA} WHERE c.pago_em IS NULL AND c.dispensada = 0 AND p.ativo = 1`;
   const inicioMapa = somarDias(segundaDaSemana(hojeIso), -7 * 15);
@@ -226,6 +268,7 @@ export async function lerPainel(): Promise<DadosPainel> {
 
   return {
     hoje: hojeIso,
+    hora: horaAgora(),
     config,
     atrasadas: atrasadas.rows.map(paraCobranca),
     deHoje: deHoje.rows.map(paraCobranca),
@@ -271,19 +314,27 @@ export async function lerAvisos(): Promise<{ hoje: string; config: Configuracoes
 
 // ─── Cobranças do mês ───────────────────────────────────────────────────
 
-export async function lerCobrancasDoMes(mes: string) {
-  await exigirSessao();
+/** `pedido`: o `?mes=` da página; inválido ou ausente, o mês de hoje. */
+export async function lerCobrancasDoMes(pedido: string | undefined) {
+  return (await telaCobrancas(pedido)) ?? redirect('/entrar');
+}
+
+async function telaCobrancas(pedido: string | undefined) {
+  'use cache: private';
+  cacheLife(VIDA_TELA);
+  if (!(await logado())) return null;
   const db = await banco();
   const hojeIso = hojeSP();
+  const mes = pedido && mesValido(pedido) ? pedido : mesDe(hojeIso);
   const fim = fimDoMes(mes);
   const horizonte = horizontePadrao(hojeIso);
-  await sincronizarCobrancas(db, fim > horizonte ? fim : horizonte);
+  await garantirCobrancas(db, fim > horizonte ? fim : horizonte);
   const [config, lista, resumo] = await Promise.all([
     lerConfigSemSessao(db),
     db.execute({ sql: `${SELECT_COBRANCA} WHERE c.vencimento BETWEEN ? AND ? ORDER BY c.vencimento, p.nome`, args: [inicioDoMes(mes), fim] }),
     resumoDoMes(db, mes),
   ]);
-  return { hoje: hojeIso, config, cobrancas: lista.rows.map(paraCobranca), resumo };
+  return { mes, hoje: hojeIso, config, cobrancas: lista.rows.map(paraCobranca), resumo };
 }
 
 // ─── Pacientes ──────────────────────────────────────────────────────────
@@ -295,10 +346,16 @@ export interface PacienteNaLista extends Paciente {
 }
 
 export async function lerPacientes(): Promise<{ hoje: string; pacientes: PacienteNaLista[] }> {
-  await exigirSessao();
+  return (await telaPacientes()) ?? redirect('/entrar');
+}
+
+async function telaPacientes(): Promise<{ hoje: string; pacientes: PacienteNaLista[] } | null> {
+  'use cache: private';
+  cacheLife(VIDA_TELA);
+  if (!(await logado())) return null;
   const db = await banco();
   const hojeIso = hojeSP();
-  await sincronizarCobrancas(db, horizontePadrao(hojeIso));
+  await garantirCobrancas(db, horizontePadrao(hojeIso));
   const { rows } = await db.execute({
     sql: `SELECT ${COLUNAS_PACIENTE},
             (SELECT MIN(vencimento) FROM cobrancas c WHERE c.paciente_id = p.id AND c.pago_em IS NULL AND c.dispensada = 0 AND c.vencimento >= ?1) AS proximo,

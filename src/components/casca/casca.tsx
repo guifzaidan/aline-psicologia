@@ -7,7 +7,7 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
 import { useAcoesApp } from '@/components/acoes-app';
 import { BotaoNovoPaciente } from '@/components/botoes-app';
 import { TransicaoConteudo, type DirecaoNavegacao } from '@/components/transicao';
-import { IconAdicionar, IconAjustes, IconAnterior, IconCobrancas, IconPacientes, IconPainel, IconSeta } from '@/components/icons';
+import { IconAdicionar, IconAjustes, IconAnterior, IconCobrancas, IconPacientes, IconPainel, IconSeta, MarcaCerebro } from '@/components/icons';
 import { estiloBotao } from '@/components/ui/botao';
 import { cn } from '@/lib/cn';
 import { CHAVE_MENU, NOME_APP } from '@/lib/marca';
@@ -77,6 +77,14 @@ function BotaoFixarMenu() {
   );
 }
 
+/**
+ * As telas vêm prontas no pré-carregamento padrão (App Shell). Cobranças lê o `?mes=` da URL,
+ * que fica fora dele: o link pede o pré-carregamento próprio (`prefetch`) para chegar com os dados.
+ */
+function prefetchDe(href: string): true | undefined {
+  return href === '/cobrancas' ? true : undefined;
+}
+
 /** Seção na barra de baixo do celular: só o ícone, com o pontinho embaixo da ativa (referência). */
 function AbaIcone({
   href,
@@ -89,6 +97,7 @@ function AbaIcone({
   return (
     <Link
       href={href}
+      prefetch={prefetchDe(href)}
       transitionTypes={tipos}
       aria-label={rotulo}
       aria-current={atual ? 'page' : undefined}
@@ -147,10 +156,11 @@ export function Casca({
             <aside aria-label="Menu" className="menu flex flex-col gap-9 px-4 pt-8 pb-6" style={{ viewTransitionName: 'menu-lateral' }}>
               <div className="relative flex h-11 items-center">
                 <Link href="/" transitionTypes={direcao(pathname, '/')} aria-label={NOME_APP} className="foco marca relative flex h-11 min-w-11 items-center rounded-2xl">
-                  <span className="absolute inset-y-0 left-0 grid w-11 place-items-center transition-opacity duration-200 menu-aberto:opacity-0">
-                    {NOME_APP.charAt(0)}.
+                  {/* O cérebro fica parado no lugar do ícone; o nome aparece ao lado quando o menu abre. */}
+                  <span className="absolute inset-y-0 left-0 grid w-11 place-items-center">
+                    <MarcaCerebro size={30} />
                   </span>
-                  <span className="pl-3 whitespace-nowrap opacity-0 transition-opacity duration-200 menu-aberto:opacity-100">{NOME_APP}</span>
+                  <span className="pl-[50px] whitespace-nowrap opacity-0 transition-opacity duration-200 menu-aberto:opacity-100">{NOME_APP}</span>
                 </Link>
                 <BotaoFixarMenu />
               </div>
@@ -161,6 +171,7 @@ export function Casca({
                     <Link
                       key={href}
                       href={href}
+                      prefetch={prefetchDe(href)}
                       transitionTypes={direcao(pathname, href)}
                       aria-label={rotulo}
                       aria-current={atual ? 'page' : undefined}
@@ -209,7 +220,8 @@ export function Casca({
 
           {/* Topo (celular e tablet) */}
           <header className="mx-auto flex w-full max-w-[760px] items-center gap-2 px-4 pt-[calc(14px+env(safe-area-inset-top))] tablet:px-6 desktop:hidden">
-            <Link href="/" transitionTypes={direcao(pathname, '/')} className="foco marca rounded-2xl">
+            <Link href="/" transitionTypes={direcao(pathname, '/')} className="foco marca flex items-center gap-2 rounded-2xl">
+              <MarcaCerebro size={28} />
               {NOME_APP}
             </Link>
             <div className="ml-auto flex items-center gap-1">{sino}</div>

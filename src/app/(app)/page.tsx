@@ -11,7 +11,7 @@ import { CarregarPagina } from '@/components/transicao';
 import { Avatar } from '@/components/ui/avatar';
 import { NumeroAnimado } from '@/components/ui/numero-animado';
 import { Vazio } from '@/components/ui/vazio';
-import { DIAS_SEMANA_CURTOS, DIAS_SEMANA_LONGOS, MESES, diaDaSemana, horaAgora, partes } from '@/lib/calendario';
+import { DIAS_SEMANA_CURTOS, DIAS_SEMANA_LONGOS, MESES, diaDaSemana, partes } from '@/lib/calendario';
 import { cn } from '@/lib/cn';
 import { urlFoto } from '@/lib/dominio';
 import { dataPilula, reais } from '@/lib/formato';
@@ -25,8 +25,8 @@ export default function PaginaPainel() {
   );
 }
 
-function saudacao() {
-  const h = horaAgora();
+/** A hora vem com os dados (`lerPainel`): ler o relógio aqui tiraria a tela do pré-carregamento. */
+function saudacao(h: number) {
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
@@ -107,14 +107,14 @@ async function Painel() {
       <header className="entra pt-7 pb-6 desktop:hidden">
         <p className="text-[14px] text-tinta-2 first-letter:uppercase">{dataExtenso}</p>
         <h1 className="saudacao mt-3">
-          {saudacao()},
+          {saudacao(d.hora)},
           <br />
           {d.config.nome}
         </h1>
         <p className="mt-3.5 text-[15px] leading-relaxed text-tinta-2">{textoApoio(d)}</p>
       </header>
       <div className="hidden desktop:block">
-        <CabecalhoPagina titulo={`${saudacao()}, ${d.config.nome}`} apoio={textoApoio(d)} />
+        <CabecalhoPagina titulo={`${saudacao(d.hora)}, ${d.config.nome}`} apoio={textoApoio(d)} />
       </div>
 
       {!d.pacientes.total ? (

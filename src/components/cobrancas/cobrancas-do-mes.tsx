@@ -59,6 +59,7 @@ export function CobrancasDoMes({
     <div className="flex h-11 items-center gap-0.5 rounded-pilula bg-superficie p-1">
       <Link
         href={`/cobrancas?mes=${somarMesesAoMes(mes, -1)}`}
+        prefetch
         transitionTypes={['nav-volta']}
         aria-label="Mês anterior"
         className="foco grid size-9 place-items-center rounded-pilula transition-colors hover:bg-sutil"
@@ -68,6 +69,7 @@ export function CobrancasDoMes({
       <span className="min-w-[132px] px-1 text-center text-[14px] font-semibold">{nomeMes(mes)}</span>
       <Link
         href={`/cobrancas?mes=${somarMesesAoMes(mes, 1)}`}
+        prefetch
         transitionTypes={['nav-avanca']}
         aria-label="Próximo mês"
         className="foco grid size-9 place-items-center rounded-pilula transition-colors hover:bg-sutil"
@@ -85,6 +87,7 @@ export function CobrancasDoMes({
         {!ehMesAtual && (
           <Link
             href="/cobrancas"
+            prefetch
             transitionTypes={[mes > mesDe(hoje) ? 'nav-volta' : 'nav-avanca']}
             className="foco rounded text-[13px] font-semibold hover:underline"
           >

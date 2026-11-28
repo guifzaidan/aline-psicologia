@@ -1,6 +1,7 @@
 import { ImageResponse } from 'next/og';
+import { CEREBRO } from './marca';
 
-/** Ícone do app: "A." branco sobre preto, no estilo da marca. */
+/** Ícone do app: o cérebro da marca em branco sobre preto. Fora da página, então cor fixa. */
 export function desenharIcone(tamanho: number, raio = 0) {
   return new ImageResponse(
     (
@@ -14,12 +15,23 @@ export function desenharIcone(tamanho: number, raio = 0) {
           background: '#111111',
           color: '#ffffff',
           borderRadius: raio,
-          fontSize: Math.round(tamanho * 0.5),
-          fontWeight: 800,
-          letterSpacing: '-0.04em',
         }}
       >
-        A.
+        {/* 66% do quadrado: sobra a margem que o ícone "maskable" do Android pode cortar. */}
+        <svg
+          width={Math.round(tamanho * 0.66)}
+          height={Math.round(tamanho * 0.66)}
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth={tamanho <= 64 ? 2.6 : 2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          {CEREBRO.map(d => (
+            <path key={d} d={d} />
+          ))}
+        </svg>
       </div>
     ),
     { width: tamanho, height: tamanho },

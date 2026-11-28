@@ -76,13 +76,38 @@ export const COLUNAS_NOVAS: { tabela: string; coluna: string; definicao: string 
   { tabela: 'pacientes', coluna: 'foto', definicao: 'TEXT' },
 ];
 
-/** Aplica o schema e acrescenta as colunas que faltarem. Idempotente. */
+/** Tabelas do SCHEMA (para conferir se o banco já tem todas). */
+const TABELAS = [...SCHEMA.matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)].map(m => m[1]);
+
+/**
+ * Aplica o schema e acrescenta as colunas que faltarem. Idempotente.
+ * Uma consulta só lê as tabelas e colunas que existem: com tudo no lugar (o normal), para
+ * aí. Cada ida ao banco pesa no primeiro pedido de cada instância.
+ */
 export async function aplicarSchema(db: {
   executeMultiple: (sql: string) => Promise<unknown>;
   execute: (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;
 }) {
-  await db.executeMultiple(SCHEMA);
+  const { rows } = await db.execute(
+    `SELECT m.name AS tabela, c.name AS coluna FROM sqlite_master m JOIN pragma_table_info(m.name) c WHERE m.type = 'table'`,
+  );
   const porTabela = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const tabela = String(r.tabela);
+    if (!porTabela.has(tabela)) porTabela.set(tabela, new Set());
+    porTabela.get(tabela)!.add(String(r.coluna));
+  }
+  if (TABELAS.some(t => !porTabela.has(t))) {
+    await db.executeMultiple(SCHEMA);
+    return aplicarColunas(db, new Map());
+  }
+  return aplicarColunas(db, porTabela);
+}
+
+async function aplicarColunas(
+  db: { execute: (sql: string) => Promise<{ rows: Record<string, unknown>[] }> },
+  porTabela: Map<string, Set<string>>,
+) {
   for (const { tabela, coluna, definicao } of COLUNAS_NOVAS) {
     if (!porTabela.has(tabela)) {
       const { rows } = await db.execute(`PRAGMA table_info(${tabela})`);

@@ -4,7 +4,7 @@ import { NOME_COMPLETO } from '@/lib/marca';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: NOME_COMPLETO,
-    short_name: 'Aline',
+    short_name: NOME_COMPLETO,
     description: 'Pacientes, vencimentos e cobranças do consultório.',
     start_url: '/',
     display: 'standalone',

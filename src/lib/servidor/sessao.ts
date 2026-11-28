@@ -4,7 +4,6 @@ import 'server-only';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { connection } from 'next/server';
 
 export const COOKIE_SESSAO = 'ap_sessao';
 const DURACAO_SEG = 60 * 60 * 24 * 60;
@@ -60,9 +59,12 @@ function valida(valor: string | undefined): boolean {
   }
 }
 
+/**
+ * Sessão válida? Sem `connection()`: o cookie é dado da sessão, então as telas que leem por
+ * aqui (dentro de `'use cache: private'`, que também libera a hora atual da validade) entram
+ * no pré-carregamento dos links.
+ */
 export async function logado(): Promise<boolean> {
-  // Tudo que depende da sessão (e da hora atual, na validade) é do momento do pedido.
-  await connection();
   const jar = await cookies();
   return valida(jar.get(COOKIE_SESSAO)?.value);
 }

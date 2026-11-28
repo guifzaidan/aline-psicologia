@@ -52,7 +52,7 @@ export function BotaoSino({ n, claro = true, children }: { n: number; claro?: bo
       </BotaoIcone>
       <Painel aberto={aberto} aoFechar={() => setAberto(false)} titulo="Cobrar agora" descricao="Cobranças atrasadas e que vencem hoje">
         {children}
-        <Link href="/cobrancas" onClick={() => setAberto(false)} className={cn(estiloBotao({ variante: 'fantasma' }), 'mt-4 w-full')}>
+        <Link href="/cobrancas" prefetch onClick={() => setAberto(false)} className={cn(estiloBotao({ variante: 'fantasma' }), 'mt-4 w-full')}>
           Ver todas as cobranças do mês
         </Link>
       </Painel>

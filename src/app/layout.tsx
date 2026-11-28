@@ -13,7 +13,7 @@ export const metadata: Metadata = {
   title: { default: NOME_COMPLETO, template: `%s | ${NOME_COMPLETO}` },
   description: 'Pacientes, vencimentos e cobranças do consultório.',
   applicationName: NOME_COMPLETO,
-  appleWebApp: { capable: true, title: 'Aline', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: NOME_COMPLETO, statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {

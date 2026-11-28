@@ -32,6 +32,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ComponentType } from 'react';
+import { CEREBRO } from '@/lib/marca';
 
 type Icone = ComponentType<LucideProps>;
 type Movimento = 'gira' | 'engrenagem' | 'rabisca' | 'treme' | 'avanca' | 'volta' | 'desce' | 'diagonal' | 'lupa' | 'sino' | 'pula';
@@ -86,3 +87,25 @@ export const IconCalendario = traco(CalendarDays, 'IconCalendario', 'pula');
 export const IconCamera = traco(Camera, 'IconCamera', 'pula');
 export const IconLocal = traco(MapPin, 'IconLocal', 'pula');
 export const IconPessoa = traco(UserRound, 'IconPessoa', 'pula');
+
+/** Símbolo da marca (cérebro, `CEREBRO` em `lib/marca.ts`), em `currentColor` para os dois temas. */
+export function MarcaCerebro({ size = 28, strokeWidth = 2.2, className }: { size?: number; strokeWidth?: number; className?: string }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className={className}
+    >
+      {CEREBRO.map(d => (
+        <path key={d} d={d} />
+      ))}
+    </svg>
+  );
+}

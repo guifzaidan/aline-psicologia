@@ -54,6 +54,15 @@ Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion
 - **Dados** (`lib/servidor/`): `banco.ts` (libsql; schema em `schema.ts` aplicado sozinho na primeira consulta),
   `dados.ts` (leituras e geração das cobranças), `push.ts`, `sessao.ts`. Escritas em `app/acoes.ts` (Server
   Functions, validadas com zod, sempre `exigirSessao()` e `refresh()` no fim).
+- **Troca de página instantânea** (pedido do usuário em 28/11/2026): as leituras das telas (`telaPainel`,
+  `telaPacientes`, `telaCobrancas` em `dados.ts` e `resumoCasca`) são `'use cache: private'` com
+  `cacheLife('minutes')`. Não ficam no servidor, mas vão junto no pré-carregamento dos links (App Shell), então
+  o clique não vai ao servidor. O `refresh()` das ações limpa esse cache do aparelho.
+  - Nada de `connection()`, `hoje()`, `horaAgora()` ou `Date.now()` fora dessas funções nas páginas (a hora e o
+    mês padrão vêm nos dados): isso tira a tela do pré-carregamento e o clique volta a esperar o servidor.
+  - `/cobrancas` lê `?mes=` (dado da URL, fora do App Shell): todo link para lá leva `prefetch`.
+  - Nas leituras, `garantirCobrancas` (sincroniza no máximo a cada 5 min por instância); o cron usa
+    `sincronizarCobrancas` direto. O schema confere tudo numa consulta só (`schema.test.ts`).
 - **Cobranças**: uma linha por vencimento (único por paciente + data). `sincronizarCobrancas` cria as que
   faltam até o fim do mês que vem (ou do mês visto) e roda a cada leitura e no cron. Editar o paciente apaga as
   em aberto de hoje em diante e refaz; vencidas não pagas ficam (são dívida); pagas e dispensadas nunca mudam.
@@ -74,6 +83,10 @@ Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion
 Referência "Monocromático" (Dashboard, Tarefas e suave): Hanken Grotesk; janela `#F2F2F2` sobre cenário cinza com
 luz radial (desktop); cartões brancos raio 26, sombra `0 6px 18px rgba(0,0,0,.04)`; tudo em pílula. Estado por
 contraste, sem cor: neutro cinza (`a vencer`), tracejado (`vence hoje`), preto (`atrasada`). Vermelho só em excluir e em campo com erro.
+Marca **Psique.** (pedido do usuário em 28/11/2026: nome geral de psicologia no lugar de "Aline."), com o
+cérebro em traço como símbolo: nome e desenho só em `lib/marca.ts` (`NOME_APP`, `CEREBRO`), logo por
+`MarcaCerebro` (`icons.tsx`, `currentColor`) e ícones do app por `lib/icone.tsx`. "Aline" segue só como nome
+padrão da profissional na saudação (Ajustes). As chaves `aline_*` do `localStorage` ficam (trocar perde a escolha).
 Rótulos de indicador e navegação em minúsculas. Tokens em `globals.css` (`fundo`, `superficie`, `sutil`, `trilho`,
 `tinta`, `tinta-2`, `tinta-nav`...). Sem hex solto em componente.
 

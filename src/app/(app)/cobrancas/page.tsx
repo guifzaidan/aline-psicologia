@@ -1,9 +1,7 @@
 import type { Metadata } from 'next';
-import { connection } from 'next/server';
 import { CobrancasDoMes } from '@/components/cobrancas/cobrancas-do-mes';
 import { EsqueletoCobrancas } from '@/components/esqueletos';
 import { CarregarPagina } from '@/components/transicao';
-import { hoje, mesDe, mesValido } from '@/lib/calendario';
 import { lerCobrancasDoMes } from '@/lib/servidor/dados';
 
 export const metadata: Metadata = { title: 'Cobranças' };
@@ -17,10 +15,10 @@ export default function PaginaCobrancas({ searchParams }: PageProps<'/cobrancas'
 }
 
 async function Conteudo({ searchParams }: { searchParams: PageProps<'/cobrancas'>['searchParams'] }) {
-  await connection();
   const { mes: pedido } = await searchParams;
-  const mes = typeof pedido === 'string' && mesValido(pedido) ? pedido : mesDe(hoje());
-  const dados = await lerCobrancasDoMes(mes);
+  // O mês padrão (o de hoje) se resolve junto com os dados: ler o relógio aqui tiraria a
+  // tela do pré-carregamento. Os links para cá levam `prefetch`, porque `?mes=` é dado da URL.
+  const dados = await lerCobrancasDoMes(typeof pedido === 'string' ? pedido : undefined);
   // Trocar de mês desliza o conteúdo na direção do mês (os links ‹ › levam o tipo).
-  return <CobrancasDoMes mes={mes} {...dados} />;
+  return <CobrancasDoMes {...dados} />;
 }

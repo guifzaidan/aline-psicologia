@@ -1,4 +1,4 @@
-# Aline Psicologia
+# Psique
 
 Gestão de pagamentos dos pacientes: cadastro, agenda de cobrança de cada paciente (semanal, quinzenal ou mensal,
 com valor próprio), vencimentos, cobrança pelo WhatsApp e aviso diário no celular de quem cobrar.
