@@ -1,36 +1,29 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aline Psicologia
 
-## Getting Started
+Gestão de pagamentos dos pacientes: cadastro, agenda de cobrança de cada paciente (semanal, quinzenal ou mensal,
+com valor próprio), vencimentos, cobrança pelo WhatsApp e aviso diário no celular de quem cobrar.
 
-First, run the development server:
+## Rodar no computador
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run db:exemplo   # opcional: pacientes fictícios no banco local (local.db)
+npm run dev          # http://localhost:3020  (senha de desenvolvimento: 1234)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Publicar (Vercel + Turso)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Crie um banco no [Turso](https://turso.tech) (plano gratuito basta). As tabelas são criadas sozinhas no primeiro acesso.
+2. Na Vercel, importe o projeto e defina as variáveis:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Variável | Para quê |
+| --- | --- |
+| `TURSO_DATABASE_URL` | Endereço do banco (`libsql://...`) |
+| `TURSO_AUTH_TOKEN` | Token do banco |
+| `SENHA_ACESSO` | Senha de entrada no sistema |
+| `SESSION_SECRET` | Texto aleatório com 32+ caracteres (assina a sessão) |
+| `CRON_SECRET` | Texto aleatório; protege o aviso diário (a Vercel envia sozinha no cron) |
+| `VAPID_SUBJECT` | Opcional: `mailto:seu@email` para as notificações |
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. O aviso diário roda às 8h de Brasília (`vercel.json`). No celular, abra o app, toque em Ajustes e
+   **Ativar neste aparelho**. No iPhone, antes adicione o app à Tela de Início (Compartilhar > Adicionar à Tela de Início).

@@ -1,26 +1,936 @@
 @import "tailwindcss";
 
+/* ─── Tokens da identidade "Monocromático" ─────────────────────────────────
+   Preto, branco e cinzas. O destaque é o contraste: estado normal em cinza,
+   atenção em contorno tracejado, urgente em preto. Vermelho só para excluir. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --cenario: #d3d3d3; /* fundo atrás da janela (desktop) */
+  --cenario-claro: #e2e2e2;
+  --cenario-escuro: #bdbdbd;
+  --fundo: #f2f2f2; /* janela do app; no celular, a tela inteira */
+  --superficie: #ffffff; /* cartões */
+  --sutil: #f1f1f1; /* avatar, chips, trilho de segmentado */
+  --trilho: #ededed; /* barras do gráfico, selo neutro */
+  --borda: #eeeeee;
+  --borda-forte: #dcdcdc;
+  --tinta: #111111; /* texto, botão primário, barra ativa */
+  --tinta-2: #5e5e5e; /* texto de apoio */
+  --tinta-3: #8a8a8a; /* ícone inativo, placeholder */
+  --tinta-nav: #6b6b6b; /* item de menu inativo */
+  --sobre-tinta: #ffffff;
+  --tinta-escura-2: #bdbdbd; /* texto de apoio no cartão preto */
+  --risco: #c9372c; /* excluir e campo com erro */
+  --risco-fundo: #fdf1f0; /* fundo da linha com erro */
+  --tinta-hover: #1c1c1c; /* cartão preto com o mouse em cima */
+  --tinta-selo: #333333; /* texto do selo neutro ("a vencer") */
+  --coluna-hover: #cfcfcf; /* coluna do gráfico em foco */
+  --brilho: #f9f9f9; /* faixa clara do esqueleto */
+  --esqueleto-fundo: #e6e6e6; /* esqueleto sobre a janela cinza */
+  --brilho-fundo: #f4f4f4;
+  --rolagem: #d6d6d6;
+  --rolagem-hover: #b3b3b3;
+
+  --sombra-card: 0 6px 18px rgba(0, 0, 0, 0.04);
+  --sombra-ativo: 0 4px 14px rgba(0, 0, 0, 0.05);
+  --sombra-escuro: 0 10px 24px rgba(0, 0, 0, 0.18);
+  --sombra-janela: 0 30px 60px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --sombra-painel: 0 24px 64px rgba(0, 0, 0, 0.16);
+  --sombra-hover: 0 10px 28px rgba(0, 0, 0, 0.08);
+  --veu: rgba(17, 17, 17, 0.32);
+
+  --raio-janela: 36px;
+  --raio-card: 26px;
+  --raio-cartao: 22px;
+  --raio-pilula: 999px;
+
+  --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --mola: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --rapido: 0.12s;
+  --medio: 0.24s;
+
+  --toque: 44px;
+  color-scheme: light;
+}
+
+/* ─── Tema escuro (lib/tema.ts) ────────────────────────────────────────
+   O mesmo Monocromático invertido: janela quase preta, cartões um tom acima,
+   e a "tinta" vira quase branca. O urgente continua sendo o de maior contraste
+   (o cartão "preto" vira o claro), então nenhum componente muda. */
+html[data-tema="escuro"] {
+  --cenario: #080808;
+  --cenario-claro: #1a1a1a;
+  --cenario-escuro: #000000;
+  --fundo: #141414;
+  --superficie: #1f1f1f;
+  --sutil: #282828;
+  --trilho: #2b2b2b;
+  --borda: #2a2a2a;
+  --borda-forte: #3d3d3d;
+  --tinta: #f2f2f2;
+  --tinta-2: #a6a6a6;
+  --tinta-3: #7a7a7a;
+  --tinta-nav: #8c8c8c;
+  --sobre-tinta: #111111;
+  --tinta-escura-2: #5e5e5e;
+  --risco: #ff6b5f;
+  --risco-fundo: #2c1715;
+  --tinta-hover: #ffffff;
+  --tinta-selo: #d6d6d6;
+  --coluna-hover: #4a4a4a;
+  --brilho: #363636;
+  --esqueleto-fundo: #222222;
+  --brilho-fundo: #2e2e2e;
+  --rolagem: #3a3a3a;
+  --rolagem-hover: #555555;
+
+  --calor-0: #232323;
+  --calor-1: #3a3a3a;
+  --calor-2: #5e5e5e;
+  --calor-3: #a0a0a0;
+  --calor-4: #f2f2f2;
+
+  --sombra-card: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --sombra-ativo: 0 4px 14px rgba(0, 0, 0, 0.35);
+  --sombra-escuro: 0 10px 24px rgba(0, 0, 0, 0.5);
+  --sombra-janela: 0 30px 60px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --sombra-painel: 0 24px 64px rgba(0, 0, 0, 0.6);
+  --sombra-hover: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --veu: rgba(0, 0, 0, 0.55);
+
+  color-scheme: dark;
+}
+
+/* Troca de tema: as cores passam suavemente por um instante (só durante a troca). */
+html.trocando-tema,
+html.trocando-tema *,
+html.trocando-tema *::before,
+html.trocando-tema *::after {
+  transition:
+    background-color 0.4s var(--curva),
+    color 0.4s var(--curva),
+    border-color 0.4s var(--curva),
+    fill 0.4s var(--curva),
+    stroke 0.4s var(--curva),
+    box-shadow 0.4s var(--curva) !important;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-cenario: var(--cenario);
+  --color-fundo: var(--fundo);
+  --color-superficie: var(--superficie);
+  --color-sutil: var(--sutil);
+  --color-trilho: var(--trilho);
+  --color-borda: var(--borda);
+  --color-borda-forte: var(--borda-forte);
+  --color-tinta: var(--tinta);
+  --color-tinta-2: var(--tinta-2);
+  --color-tinta-3: var(--tinta-3);
+  --color-tinta-nav: var(--tinta-nav);
+  --color-sobre-tinta: var(--sobre-tinta);
+  --color-tinta-escura-2: var(--tinta-escura-2);
+  --color-risco: var(--risco);
+  --color-risco-fundo: var(--risco-fundo);
+  --color-tinta-selo: var(--tinta-selo);
+  --color-calor-1: var(--calor-1);
+  --color-calor-2: var(--calor-2);
+  --color-calor-3: var(--calor-3);
+  --radius-janela: var(--raio-janela);
+  --radius-card: var(--raio-card);
+  --radius-cartao: var(--raio-cartao);
+  --radius-pilula: var(--raio-pilula);
+  --shadow-card: var(--sombra-card);
+  --shadow-ativo: var(--sombra-ativo);
+  --shadow-escuro: var(--sombra-escuro);
+  --shadow-janela: var(--sombra-janela);
+  --shadow-painel: var(--sombra-painel);
+  --shadow-hover: var(--sombra-hover);
+  --ease-mono: var(--curva);
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  /* Celular < 620, tablet 620 a 959, desktop >= 960 (janela com menu lateral). */
+  --breakpoint-tablet: 620px;
+  --breakpoint-desktop: 960px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  background-color: var(--fundo);
+  color: var(--tinta);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-hanken), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+}
+
+/* Desktop: a janela do app flutua sobre o cenário cinza com luz suave. */
+@media (min-width: 960px) {
+  html,
+  body {
+    background-color: var(--cenario);
+    background-image:
+      radial-gradient(ellipse at 10% 0%, var(--cenario-claro), transparent 50%),
+      radial-gradient(ellipse at 90% 100%, var(--cenario-escuro), transparent 55%);
+    background-attachment: fixed;
+  }
+}
+
+@layer base {
+  button,
+  input,
+  textarea {
+    font: inherit;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--rolagem);
+    background-clip: padding-box;
+    border: 3px solid transparent;
+    border-radius: 999px;
+  }
+  *:hover::-webkit-scrollbar-thumb {
+    background-color: var(--rolagem-hover);
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--rolagem) transparent;
+    }
+  }
+}
+
+/* ─── Menu lateral (desktop) ───────────────────────────────────────────
+   Retraído por padrão (só ícones). Abre por cima do conteúdo com o mouse (ou
+   foco de teclado); fixado (alfinete), abre de vez e empurra o conteúdo. O
+   estado fixo fica em <html data-menu="fixado">, aplicado antes da primeira
+   pintura (layout raiz), então nada pisca ao carregar. Tudo em CSS. */
+.menu-espaco {
+  position: relative;
+  flex-shrink: 0;
+  width: 76px;
+  transition: width var(--medio) var(--curva);
+}
+html[data-menu="fixado"] .menu-espaco {
+  width: 236px;
+}
+.menu {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 30;
+  width: 76px;
+  /* clip (e não hidden): focar pelo Tab um item recortado não rola o menu de lado. */
+  overflow: clip;
+  background: var(--fundo);
+  border-radius: var(--raio-janela) 0 0 var(--raio-janela);
+  transition:
+    width var(--medio) var(--curva),
+    box-shadow var(--medio) var(--curva);
+}
+.menu:hover,
+.menu:has(:focus-visible),
+html[data-menu="fixado"] .menu {
+  width: 236px;
+}
+/* Uma pausa curta antes de abrir: passar o mouse de raspão não abre. */
+.menu:hover {
+  transition-delay: 90ms;
+}
+html:not([data-menu="fixado"]) .menu:is(:hover, :has(:focus-visible)) {
+  border-radius: var(--raio-janela);
+  box-shadow: 16px 0 48px rgba(0, 0, 0, 0.1);
+}
+@custom-variant menu-aberto (&:where(html[data-menu="fixado"] *, .menu:hover *, .menu:has(:focus-visible) *));
+
+/* Véu atrás de painel e confirmação: escurece e desfoca o fundo. A entrada e a
+   saída animam a opacidade do véu, e o desfoque acompanha. */
+.veu {
+  background: var(--veu);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* ─── Tipografia ────────────────────────────────────────────────────── */
+.titulo-pagina {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+/* Saudação do celular: grande, em duas linhas (referência "suave"). */
+.saudacao {
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+}
+.numero-grande {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.numeros {
+  font-variant-numeric: tabular-nums;
+}
+.marca {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+/* ─── Cartão ────────────────────────────────────────────────────────── */
+.card {
+  background: var(--superficie);
+  border-radius: var(--raio-card);
+  box-shadow: var(--sombra-card);
+}
+.card-clicavel {
+  transition:
+    transform var(--medio) var(--curva),
+    box-shadow var(--medio) var(--curva);
+}
+@media (hover: hover) {
+  .card-clicavel:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--sombra-hover);
+  }
+}
+.card-clicavel:active {
+  transform: translateY(0) scale(0.995);
+}
+
+/* ─── Campo ─────────────────────────────────────────────────────────── */
+.campo {
+  width: 100%;
+  min-height: var(--toque);
+  padding: 10px 16px;
+  background: var(--superficie);
+  color: var(--tinta);
+  border: 1px solid transparent;
+  border-radius: var(--raio-pilula);
+  outline: none;
+  font-size: 15px;
+  transition:
+    border-color var(--rapido) ease,
+    box-shadow var(--rapido) ease;
+}
+.campo::placeholder {
+  color: var(--tinta-nav);
+}
+.campo:focus {
+  border-color: var(--borda-forte);
+  box-shadow: 0 0 0 3px var(--trilho);
+}
+/* Tela de toque: campo com menos de 16px faz o iPhone dar zoom ao focar. */
+@media (pointer: coarse) {
+  input,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Foco visível só no teclado. */
+.foco:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+/* ─── Barra de progresso preta sobre trilho cinza ───────────────────── */
+.barra {
+  height: 6px;
+  border-radius: var(--raio-pilula);
+  background: var(--trilho);
+  overflow: hidden;
+}
+.barra > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tinta);
+  transform-origin: left;
+  /* Cresce do zero ao aparecer e, quando o valor muda, desliza até a nova largura. */
+  animation: cresce 0.9s var(--curva) 0.15s both;
+  transition: width 0.7s var(--curva);
+}
+@keyframes cresce {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes sobe {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+/* ─── Movimento ─────────────────────────────────────────────────────── */
+.entra {
+  animation: entra var(--medio) var(--curva) both;
+}
+@keyframes entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.troca {
+  animation: troca 0.18s ease both;
+}
+@keyframes troca {
+  from {
+    opacity: 0;
+  }
+}
+/* Lista que entra em cascata (troque a `key` do contêiner para tocar de novo). */
+.cascata > * {
+  animation: entra var(--medio) var(--curva) both;
+}
+.cascata > *:nth-child(2) { animation-delay: 0.03s; }
+.cascata > *:nth-child(3) { animation-delay: 0.06s; }
+.cascata > *:nth-child(4) { animation-delay: 0.09s; }
+.cascata > *:nth-child(5) { animation-delay: 0.12s; }
+.cascata > *:nth-child(6) { animation-delay: 0.15s; }
+.cascata > *:nth-child(n + 7) { animation-delay: 0.18s; }
+
+/* Abrir e recolher sem medir em JS. */
+.revelar {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--medio) var(--curva);
+}
+.revelar.aberto {
+  grid-template-rows: 1fr;
+}
+.revelar > div {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Toque: botão afunda um pouco ao apertar. */
+.aperta {
+  transition-property: color, background-color, border-color, opacity, transform;
+  transition-duration: var(--rapido);
+}
+.aperta:active {
+  transform: scale(0.94);
+}
+
+/* Erro de campo: balança de leve (troque a `key` para tocar de novo). */
+.treme-campo {
+  animation: treme-campo 0.38s var(--curva);
+}
+@keyframes treme-campo {
+  20% { translate: -6px 0; }
+  45% { translate: 5px 0; }
+  70% { translate: -3px 0; }
+  90% { translate: 1px 0; }
+}
+
+/* Popover (calendário, menus): nasce do ponto onde foi aberto. */
+.pop-surge {
+  transform-origin: var(
+    --radix-popover-content-transform-origin,
+    var(--radix-dropdown-menu-content-transform-origin)
+  );
+}
+.pop-surge[data-state="open"] {
+  animation: pop-entra 0.2s var(--curva);
+}
+.pop-surge[data-state="closed"] {
+  animation: pop-sai 0.14s ease-in forwards;
+}
+@keyframes pop-entra {
+  from { opacity: 0; scale: 0.96; translate: 0 -4px; }
+}
+@keyframes pop-sai {
+  to { opacity: 0; scale: 0.97; }
+}
+.vem-da-direita {
+  animation: vem-da-direita 0.24s var(--curva);
+}
+.vem-da-esquerda {
+  animation: vem-da-esquerda 0.24s var(--curva);
+}
+@keyframes vem-da-direita {
+  from { opacity: 0; translate: 14px 0; }
+}
+@keyframes vem-da-esquerda {
+  from { opacity: 0; translate: -14px 0; }
+}
+
+/* ─── Ícones vivos: cada ícone se mexe quando o botão em volta recebe hover ou foco. */
+@media (prefers-reduced-motion: no-preference) {
+  .mov {
+    transition:
+      rotate 0.32s var(--mola),
+      translate 0.32s var(--mola),
+      scale 0.32s var(--mola);
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-gira {
+    rotate: 90deg;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-avanca {
+    translate: 3px 0;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-volta {
+    translate: -3px 0;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-desce {
+    translate: 0 2px;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-diagonal {
+    translate: 2px -2px;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-lupa {
+    scale: 1.14;
+    rotate: -10deg;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-engrenagem {
+    rotate: 75deg;
+    transition-duration: 0.6s;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-rabisca {
+    animation: rabisca 0.55s var(--curva);
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-treme {
+    animation: treme 0.45s var(--curva);
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-sino {
+    animation: sino 0.6s var(--curva);
+    transform-origin: 50% 10%;
+  }
+  :is(:where(button, a, label, [role="menuitem"]):hover, :where(button, a, label, [role="menuitem"]):focus-visible, [data-highlighted]) .mov-pula {
+    animation: pula 0.42s var(--mola);
+  }
+}
+@keyframes rabisca {
+  25% { rotate: -14deg; translate: -1px -1px; }
+  55% { rotate: 9deg; translate: 1px 0; }
+  80% { rotate: -4deg; }
+}
+@keyframes treme {
+  20% { rotate: -9deg; }
+  45% { rotate: 8deg; }
+  70% { rotate: -5deg; }
+  90% { rotate: 2deg; }
+}
+@keyframes sino {
+  20% { rotate: 14deg; }
+  40% { rotate: -11deg; }
+  60% { rotate: 7deg; }
+  80% { rotate: -3deg; }
+}
+@keyframes pula {
+  40% { translate: 0 -3px; scale: 1.06; }
+}
+
+/* ─── Cartão vivo (indicadores, resumos) ────────────────────────────── */
+.card-vivo {
+  transition:
+    transform var(--medio) var(--curva),
+    box-shadow var(--medio) var(--curva),
+    background-color var(--medio) var(--curva);
+}
+@media (hover: hover) {
+  .card-vivo:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--sombra-hover);
+  }
+  /* O preto também acorda: um tom acima e sombra mais funda. */
+  .card-vivo.escuro:hover {
+    background-color: var(--tinta-hover);
+    box-shadow: 0 16px 34px rgba(0, 0, 0, 0.26);
+  }
+}
+
+/* Seção branca: sombra cresce de leve com o mouse em cima. */
+@media (hover: hover) {
+  .secao-viva {
+    transition: box-shadow var(--medio) var(--curva);
+  }
+  .secao-viva:hover {
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* ─── Gráfico de colunas ────────────────────────────────────────────── */
+/* As colunas sobem uma depois da outra. */
+.grafico .coluna {
+  animation: sobe 0.8s var(--mola) both;
+}
+.grafico > :nth-child(2) .coluna { animation-delay: 0.05s; }
+.grafico > :nth-child(3) .coluna { animation-delay: 0.1s; }
+.grafico > :nth-child(4) .coluna { animation-delay: 0.15s; }
+.grafico > :nth-child(5) .coluna { animation-delay: 0.2s; }
+.grafico > :nth-child(6) .coluna { animation-delay: 0.25s; }
+.grafico .alvo {
+  transition: opacity var(--rapido) ease;
+}
+.grafico .coluna {
+  transform-origin: bottom;
+  transition:
+    background-color var(--rapido) ease,
+    scale 0.3s var(--mola),
+    height 0.6s var(--curva);
+}
+/* Coluna em foco: escurece e cresce um tico; as outras esmaecem. */
+.grafico:has(.alvo:is(:hover, :focus-visible)) .alvo:not(:hover, :focus-visible) {
+  opacity: 0.45;
+}
+.grafico .alvo:is(:hover, :focus-visible) .coluna:not(.ativa) {
+  background-color: var(--coluna-hover);
+}
+.grafico .alvo:is(:hover, :focus-visible) .coluna {
+  scale: 1.06 1.03;
+}
+/* Balão escuro com o valor, acima da coluna. */
+.grafico .balao {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 4px;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--sombra-hover);
+  transition:
+    opacity var(--rapido) ease,
+    translate 0.2s var(--curva);
+}
+.grafico .alvo:is(:hover, :focus-visible) .balao {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* ─── Transição entre páginas (View Transitions, components/transicao.tsx) ───
+   Seções em fila (painel, pacientes, cobranças): ir para a direita desliza o
+   conteúdo para a esquerda, voltar desliza para a direita. A saída é rápida e a
+   entrada espera a saída para não disputar atenção. Deslize curto (28px):
+   o conteúdo voa por cima da janela, então pouco movimento basta. */
+::view-transition-old(.nav-avanca) {
+  --deslize: -28px;
+  animation:
+    140ms ease-in both vt-some,
+    320ms var(--curva) both vt-desliza reverse;
+}
+::view-transition-new(.nav-avanca) {
+  --deslize: 28px;
+  animation:
+    220ms ease-out 120ms both vt-aparece,
+    380ms var(--curva) both vt-desliza;
+}
+::view-transition-old(.nav-volta) {
+  --deslize: 28px;
+  animation:
+    140ms ease-in both vt-some,
+    320ms var(--curva) both vt-desliza reverse;
+}
+::view-transition-new(.nav-volta) {
+  --deslize: -28px;
+  animation:
+    220ms ease-out 120ms both vt-aparece,
+    380ms var(--curva) both vt-desliza;
+}
+/* Dados chegaram: o spinner sai rápido e o conteúdo sobe com um leve desfoque. */
+::view-transition-old(.espera-sai) {
+  animation: 120ms ease-in both vt-some;
+}
+::view-transition-new(.conteudo-chega) {
+  animation:
+    260ms ease-out 80ms both vt-aparece,
+    420ms var(--curva) both vt-sobe;
+}
+@keyframes vt-some {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-aparece {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes vt-desliza {
+  from {
+    translate: var(--deslize) 0;
+  }
+}
+@keyframes vt-sobe {
+  from {
+    translate: 0 12px;
+  }
+}
+/* Menu lateral e barra de baixo ficam parados por cima de tudo: são a âncora
+   que mostra que só o conteúdo mudou (e o conteúdo desliza por baixo deles). */
+::view-transition-group(menu-lateral),
+::view-transition-group(barra-baixo) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(menu-lateral),
+::view-transition-old(barra-baixo) {
+  display: none;
+}
+::view-transition-new(menu-lateral),
+::view-transition-new(barra-baixo) {
+  animation: none;
+}
+/* Cliques durante a transição chegam à página de verdade. */
+::view-transition {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+}
+
+/* ─── Estado vazio (ui/vazio.tsx) ──────────────────────────────────────
+   Ilustração monocromática: anel tracejado que gira devagar (a linguagem do
+   "tracejado" das referências), disco cinza, ícone num círculo branco e
+   pontinhos que flutuam. */
+.vazio-anel {
+  animation: gira 28s linear infinite;
+}
+.vazio-ponto {
+  animation: flutua-ponto 3.4s ease-in-out infinite;
+}
+.vazio-ponto.b {
+  animation-delay: -1.2s;
+  animation-duration: 4.1s;
+}
+.vazio-ponto.c {
+  animation-delay: -2.3s;
+  animation-duration: 3.8s;
+}
+@keyframes flutua-ponto {
+  50% {
+    translate: 0 -5px;
+  }
+}
+.vazio-icone {
+  animation: vazio-icone 0.6s var(--mola) 0.1s both;
+}
+@keyframes vazio-icone {
+  from {
+    scale: 0.6;
+    opacity: 0;
+  }
+}
+
+/* ─── Mapa de calor (painel/mapa-calor.tsx) ───────────────────────────
+   Cinco tons do Monocromático, do vazio ao cheio (referência "tarefas concluídas"). */
+:root {
+  --calor-0: #f3f3f3;
+  --calor-1: #dadada;
+  --calor-2: #b3b3b3;
+  --calor-3: #6e6e6e;
+  --calor-4: #111111;
+}
+.calor-0 { background: var(--calor-0); }
+.calor-1 { background: var(--calor-1); }
+.calor-2 { background: var(--calor-2); }
+.calor-3 { background: var(--calor-3); }
+.calor-4 { background: var(--calor-4); }
+/* Dia que ainda não chegou: só o contorno tracejado. */
+.calor-futuro {
+  background: transparent;
+  border: 1px dashed var(--borda-forte);
+}
+/* As células surgem coluna por coluna (o atraso vem do índice da semana). */
+.celula-surge {
+  animation: celula-surge 0.45s var(--mola) both;
+}
+@keyframes celula-surge {
+  from {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+.mapa-calor .alvo {
+  transition: opacity var(--rapido) ease;
+}
+.mapa-calor .celula {
+  transition: scale 0.25s var(--mola);
+}
+.mapa-calor:has(.alvo:hover) .alvo:not(:hover) {
+  opacity: 0.4;
+}
+.mapa-calor .alvo:hover .celula {
+  scale: 1.25;
+}
+.mapa-calor .balao {
+  position: absolute;
+  z-index: 5;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  translate: -50% 4px;
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--tinta);
+  color: var(--sobre-tinta);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--sombra-hover);
+  transition:
+    opacity var(--rapido) ease,
+    translate 0.2s var(--curva);
+}
+.mapa-calor .alvo:hover .balao {
+  opacity: 1;
+  translate: -50% 0;
+}
+
+/* Rosca (painel/rosca.tsx): cada fatia se desenha do começo dela. */
+.rosca-fatia {
+  animation: rosca-desenha 0.9s var(--curva) both;
+}
+@keyframes rosca-desenha {
+  from {
+    stroke-dasharray: 0 var(--volta);
+  }
+}
+
+/* Barra segmentada (pacientes por frequência): cada trecho cresce da esquerda. */
+.segmento {
+  transform-origin: left;
+  animation: cresce 0.8s var(--curva) both;
+}
+
+/* ─── Esqueleto (dado chegando, ex.: endereço do CEP) ─────────────────── */
+/* Bloco cinza com um brilho que passa (shimmer). O tamanho e o raio vêm de quem usa
+   (ex.: "esqueleto h-3.5 w-1/2"); sem raio, é pílula. Usado no carregamento das
+   páginas (components/esqueletos.tsx) e nos campos que esperam dado (CEP). */
+.esqueleto {
+  /* Sem display aqui: quem usa põe "block" (utilitário), e "hidden"/"desktop:hidden" continuam valendo. */
+  border-radius: var(--raio-pilula);
+  background: linear-gradient(90deg, var(--trilho) 0%, var(--trilho) 35%, var(--brilho) 50%, var(--trilho) 65%, var(--trilho) 100%);
+  background-size: 300% 100%;
+  animation: brilho-passa 1.3s ease-in-out infinite;
+}
+/* Sobre fundo cinza da janela, o bloco fica um tom acima para aparecer. */
+.esqueleto.sobre-fundo {
+  background-image: linear-gradient(
+    90deg,
+    var(--esqueleto-fundo) 0%,
+    var(--esqueleto-fundo) 35%,
+    var(--brilho-fundo) 50%,
+    var(--esqueleto-fundo) 65%,
+    var(--esqueleto-fundo) 100%
+  );
+}
+@keyframes brilho-passa {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+/* Valor que acabou de chegar: aparece desfocando e a linha acende um instante. */
+.valor-chega {
+  animation: valor-chega 0.45s var(--curva) both;
+}
+@keyframes valor-chega {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    translate: 6px 0;
+  }
+}
+.linha-acende {
+  animation: linha-acende 1.2s var(--curva) both;
+}
+@keyframes linha-acende {
+  0%,
+  100% {
+    background-color: transparent;
+  }
+  20% {
+    background-color: var(--sutil);
+  }
+}
+
+/* Ícone do tema que acabou de trocar (lua <-> sol): entra girando. */
+.troca-icone {
+  animation: troca-icone 0.45s var(--mola);
+}
+@keyframes troca-icone {
+  from {
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.5;
+  }
+}
+
+/* Contagem que mudou: dá um pulinho. */
+.pop {
+  animation: pop 0.42s var(--mola);
+}
+@keyframes pop {
+  0% {
+    scale: 0.6;
+  }
+  60% {
+    scale: 1.15;
+  }
+}
+
+/* ─── Spinner ───────────────────────────────────────────────────────── */
+.spinner {
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--borda-forte);
+  border-top-color: var(--tinta);
+  animation: gira 0.7s linear infinite;
+}
+.spinner.sm {
+  width: 14px;
+  height: 14px;
+}
+/* Spinner sobre o botão preto (no tema escuro, o botão é claro e o spinner escurece junto). */
+.spinner.claro {
+  border-color: color-mix(in srgb, var(--sobre-tinta) 30%, transparent);
+  border-top-color: var(--sobre-tinta);
+}
+@keyframes gira {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+  }
 }
