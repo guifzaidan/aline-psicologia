@@ -3,8 +3,8 @@
 # Aline Psicologia
 
 Gestão de pagamentos dos pacientes de uma psicóloga: cadastro do paciente (nome, nascimento, CPF, WhatsApp,
-endereço com CEP automático), valor e agenda de cobrança próprios de cada um (semanal, quinzenal ou mensal),
-acompanhamento dos vencimentos e aviso de quem cobrar. Uso só da psicóloga, celular em primeiro lugar.
+endereço com CEP automático), valor e duas agendas próprias de cada um (semanal, quinzenal ou mensal): a de
+atendimento (sessões com presença) e a de cobrança; acompanhamento dos vencimentos e aviso de quem cobrar. Uso só da psicóloga, celular em primeiro lugar.
 
 Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion, Lucide, Turso/libsql, web-push.
 
@@ -14,9 +14,13 @@ Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion
   - `/` painel: saudação e a seção **pacientes** (o usuário tirou do painel, em 22/11/2026, os indicadores do
     mês, o "cobrar agora", os próximos 7 dias e o recebido por mês; as cobranças ficam no sino e em `/cobrancas`):
     - indicadores: total, ativos, inativos, inadimplentes;
-    - mapa de calor dos atendimentos em 16 semanas (`lib/mapa-calor.ts`, com teste);
-    - colunas por dia da semana, barra por frequência e lista de quem está em atraso.
-    - "Atendimento" é cada cobrança não dispensada, no dia do vencimento (o app não tem agenda de sessões).
+    - mapa de calor dos atendimentos em 16 semanas (`lib/mapa-calor.ts`, com teste) e a frequência de
+      comparecimento (`lib/presenca.ts`, com teste);
+    - colunas por dia da semana, barra por frequência (das sessões) e lista de quem está em atraso.
+    - "Atendimento" é cada sessão marcada como "compareceu" (pedido do usuário em 07/12/2026: frequência de
+      comparecimento no lugar da de pagamento). Faltas vão no balão do mapa.
+  - `/agenda?semana=AAAA-MM-DD`: a semana (segunda a domingo) com o resumo da presença e um cartão por dia,
+    cada sessão com "Faltou" / "Compareceu" e o menu (desmarcou, tirar a marcação, abrir ficha).
   - `/pacientes`: cartões, busca, ativos/inativos.
   - `/cobrancas?mes=AAAA-MM`: resumo e **um cartão só** com as cobranças do filtro, no mesmo formato de linha do
     "cobrar agora" (data em pílula; no celular a data vai na linha de apoio).
@@ -44,8 +48,9 @@ Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion
   lateral **retraído por padrão** (76px, só ícones), que abre por cima do conteúdo com o mouse e pode ser fixado
   pelo alfinete (empurra o conteúdo; lembrado no aparelho em `localStorage` `aline_menu` e aplicado em
   `<html data-menu="fixado">` por script antes da pintura). Tudo em CSS (`.menu`, `.menu-espaco` e a variante
-  `menu-aberto:` em `globals.css`); itens do menu mostram o texto com `menu-aberto:opacity-100`. Celular/tablet tem topo (marca, sino) e barra de baixo em pílula só com ícones: painel, pacientes,
-  "+" preto no meio, cobranças (com a contagem) e ajustes (pedido do usuário em 22/11/2026).
+  `menu-aberto:` em `globals.css`); itens do menu mostram o texto com `menu-aberto:opacity-100`. Celular/tablet tem topo (marca, sino, ajustes) e barra de baixo em pílula só com ícones: painel, pacientes,
+  "+" preto no meio, agenda e cobranças (com a contagem). Pedido do usuário em 22/11/2026; o ajustes subiu para
+  o topo em 07/12/2026, quando a agenda entrou na barra.
   Sino, contagem e conta vêm do servidor como slots (`casca/servidor.tsx`, `lib/servidor/casca.ts` com `cache`).
   A lista do sino é renderizada no servidor: atualiza sozinha após `refresh()`.
 - **Painéis** (`components/acoes-app.tsx`): paciente (novo/ficha), pagamento e ajustes, abertos de qualquer
@@ -55,18 +60,29 @@ Next.js 16 (App Router, `cacheComponents`), React 19, Tailwind v4, Radix, motion
   `dados.ts` (leituras e geração das cobranças), `push.ts`, `sessao.ts`. Escritas em `app/acoes.ts` (Server
   Functions, validadas com zod, sempre `exigirSessao()` e `refresh()` no fim).
 - **Troca de página instantânea** (pedido do usuário em 28/11/2026): as leituras das telas (`telaPainel`,
-  `telaPacientes`, `telaCobrancas` em `dados.ts` e `resumoCasca`) são `'use cache: private'` com
+  `telaPacientes`, `telaAgenda`, `telaCobrancas` em `dados.ts` e `resumoCasca`) são `'use cache: private'` com
   `cacheLife('minutes')`. Não ficam no servidor, mas vão junto no pré-carregamento dos links (App Shell), então
   o clique não vai ao servidor. O `refresh()` das ações limpa esse cache do aparelho.
   - Nada de `connection()`, `hoje()`, `horaAgora()` ou `Date.now()` fora dessas funções nas páginas (a hora e o
     mês padrão vêm nos dados): isso tira a tela do pré-carregamento e o clique volta a esperar o servidor.
-  - `/cobrancas` lê `?mes=` (dado da URL, fora do App Shell): todo link para lá leva `prefetch`.
-  - Nas leituras, `garantirCobrancas` (sincroniza no máximo a cada 5 min por instância); o cron usa
-    `sincronizarCobrancas` direto. O schema confere tudo numa consulta só (`schema.test.ts`).
+  - `/cobrancas` lê `?mes=` e `/agenda` lê `?semana=` (dado da URL, fora do App Shell): todo link para lá
+    leva `prefetch`.
+  - Em `next dev`, o `'use cache: private'` fica na memória do servidor e o carregamento de página inteira pode
+    vir com o dado anterior (o novo é gerado por trás). Em produção não. Não é defeito de tela.
+  - Nas leituras, `garantirCobrancas` (cobranças e sessões, no máximo a cada 5 min por instância); o cron usa
+    `sincronizarAgendas` direto. O schema confere tudo numa consulta só (`schema.test.ts`).
 - **Cobranças**: uma linha por vencimento (único por paciente + data). `sincronizarCobrancas` cria as que
   faltam até o fim do mês que vem (ou do mês visto) e roda a cada leitura e no cron. Editar o paciente apaga as
   em aberto de hoje em diante e refaz; vencidas não pagas ficam (são dívida); pagas e dispensadas nunca mudam.
   "Não cobrar esta" (dispensada) é para falta combinada ou férias: não apaga, só tira da cobrança.
+- **Sessões** (tabela `sessoes`, uma por paciente + data, `presenca` compareceu/faltou/desmarcou ou NULL):
+  nascem da agenda de atendimento do paciente (`sessao_frequencia`, `sessao_dia`, `sessao_inicio`, `sessao_hora`;
+  NULL = segue a de cobrança, paciente de antes da agenda) como as cobranças, mas nunca antes da semana atual
+  para quem ainda não tem nenhuma (`inicioSessoes`). Editar o paciente apaga as sem presença de hoje em diante e
+  refaz; marcadas ficam. Compareceu/faltou só a partir do dia (`marcarPresenca`). Taxa = compareceu sobre
+  compareceu + faltou (desmarcar com antecedência não conta). Na ficha, "Cobrar no dia da sessão" (ligado por
+  padrão) manda a agenda de atendimento também como a de cobrança; não é guardado, a ficha liga sozinha quando
+  as duas agendas são iguais. Presença é independente do pagamento.
 - **Agenda** (`lib/agenda.ts`, com teste): semanal no dia da semana, quinzenal de 14 em 14 dias a partir de
   `inicio`, mensal no dia (31 cai no último dia dos meses curtos). Mudou a regra, mudou o teste.
 - **Hoje** é sempre o de `America/Sao_Paulo` (`lib/calendario.ts`), também no servidor.
@@ -147,7 +163,7 @@ Formatação e componentes do sheep-mapeamento (`C:\dev\sheep-projects\sheep-map
   - Transição entre páginas (View Transitions, `components/transicao.tsx`, CSS em `globals.css`):
     - `TransicaoConteudo` envolve o `<main>` na casca e desliza a área de conteúdo, recortada pela janela, na
       direção da navegação.
-    - As seções ficam em fila (painel, pacientes, cobranças); os links levam
+    - As seções ficam em fila (painel, pacientes, agenda, cobranças); os links levam
       `transitionTypes={['nav-avanca' | 'nav-volta']}` (`direcao()` na casca; ‹ › dos meses também).
     - Menu lateral e barra de baixo têm `viewTransitionName` próprio e ficam parados por cima.
     - Cada página usa `CarregarPagina` (Suspense em que o spinner sai e o conteúdo sobe).
@@ -163,7 +179,10 @@ Formatação e componentes do sheep-mapeamento (`C:\dev\sheep-projects\sheep-map
 ## Comandos
 
 - `npm run dev` (porta 3020), `npm test`, `npm run lint`, `npm run build`
-- `npm run db:exemplo` (ou `-- --limpar`) popula o `local.db` com 9 pacientes fictícios. Nunca roda no Turso.
+- `npm run db:exemplo` (ou `-- --limpar`) popula o `local.db` com 9 pacientes fictícios (cobranças e sessões
+  com presença). Nunca roda no Turso.
+- Cuidado: o `.env.local` (do `vercel env pull`) tem o `TURSO_DATABASE_URL` de produção, então `npm run dev`
+  puro usa o banco de produção. Para testar no `local.db`, suba com `TURSO_DATABASE_URL=file:local.db`.
 - No Windows, rode a partir de `C:\` maiúsculo: com `c:\` o Vitest duplica módulos e falha.
 - Tailwind entra pelo PostCSS (`postcss.config.mjs` + `@tailwindcss/postcss`). Não volte para a regra
   `turbopack.rules['*.css']` com `@tailwindcss/turbopack`: com ela o `next dev` seguia servindo o `globals.css`

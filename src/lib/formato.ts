@@ -141,6 +141,17 @@ export function mascaraData(t: string): string {
   return [d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join('/');
 }
 
+/** HH:MM enquanto digita (horário da sessão). */
+export function mascaraHora(t: string): string {
+  const d = soDigitos(t).slice(0, 4);
+  return d.length > 2 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
+
+/** Horário completo e possível (00:00 a 23:59). */
+export function horaValida(t: string): boolean {
+  return /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+}
+
 /** DD/MM/AAAA digitado vira AAAA-MM-DD; data incompleta ou impossível vira null. */
 export function lerDataBr(t: string): string | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(t);

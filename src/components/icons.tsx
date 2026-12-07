@@ -6,6 +6,7 @@ import {
   ArrowUpRight,
   Bell,
   BellOff,
+  CalendarCheck,
   CalendarDays,
   Camera,
   ChartColumn,
@@ -56,6 +57,7 @@ function traco(Componente: Icone, nome: string, mov?: Movimento) {
 // Navegação
 export const IconPainel = traco(ChartColumn, 'IconPainel', 'pula');
 export const IconPacientes = traco(Users, 'IconPacientes', 'pula');
+export const IconAgenda = traco(CalendarCheck, 'IconAgenda', 'pula');
 export const IconCobrancas = traco(WalletCards, 'IconCobrancas', 'pula');
 export const IconAjustes = traco(Settings, 'IconAjustes', 'engrenagem');
 export const IconNotificacao = traco(Bell, 'IconNotificacao', 'sino');

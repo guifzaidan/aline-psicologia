@@ -3,9 +3,20 @@
 // servidor (esquema em app/acoes.ts), que também devolve o campo com erro.
 import { partes } from './calendario';
 import type { Frequencia } from './dominio';
-import { cpfValido, lerDataBr, soDigitos } from './formato';
+import { cpfValido, horaValida, lerDataBr, soDigitos } from './formato';
 
-export type CampoPaciente = 'nome' | 'nascimento' | 'cpf' | 'telefone' | 'valor' | 'dia' | 'inicio' | 'foto';
+export type CampoPaciente =
+  | 'nome'
+  | 'nascimento'
+  | 'cpf'
+  | 'telefone'
+  | 'sessaoDia'
+  | 'sessaoInicio'
+  | 'sessaoHora'
+  | 'valor'
+  | 'dia'
+  | 'inicio'
+  | 'foto';
 
 export type ErrosPaciente = Partial<Record<CampoPaciente, string>>;
 
@@ -15,6 +26,9 @@ export const ROTULOS_CAMPOS: Record<CampoPaciente, string> = {
   nascimento: 'Nascimento',
   cpf: 'CPF',
   telefone: 'WhatsApp',
+  sessaoDia: 'Dia da sessão',
+  sessaoInicio: 'Primeira sessão',
+  sessaoHora: 'Horário',
   valor: 'Valor',
   dia: 'Dia do vencimento',
   inicio: 'Data de início',
@@ -22,7 +36,19 @@ export const ROTULOS_CAMPOS: Record<CampoPaciente, string> = {
 };
 
 /** Ordem em que aparecem na ficha: o primeiro com erro recebe o foco. */
-export const ORDEM_CAMPOS: CampoPaciente[] = ['foto', 'nome', 'nascimento', 'cpf', 'telefone', 'valor', 'dia', 'inicio'];
+export const ORDEM_CAMPOS: CampoPaciente[] = [
+  'foto',
+  'nome',
+  'nascimento',
+  'cpf',
+  'telefone',
+  'sessaoDia',
+  'sessaoInicio',
+  'sessaoHora',
+  'valor',
+  'dia',
+  'inicio',
+];
 
 export function validarPaciente(f: {
   nome: string;
@@ -33,6 +59,10 @@ export function validarPaciente(f: {
   frequencia: Frequencia;
   dia: number | null;
   inicio: string;
+  sessaoFrequencia: Frequencia;
+  sessaoDia: number | null;
+  sessaoInicio: string;
+  sessaoHora: string;
 }): ErrosPaciente {
   const erros: ErrosPaciente = {};
   if (f.nome.trim().length < 2) erros.nome = 'Informe o nome do paciente.';
@@ -40,6 +70,10 @@ export function validarPaciente(f: {
   if (soDigitos(f.cpf) && !cpfValido(f.cpf)) erros.cpf = 'CPF inválido. Confira os números.';
   const tel = soDigitos(f.telefone);
   if (tel && tel.length < 10) erros.telefone = 'Número incompleto. Inclua o DDD.';
+  if (f.sessaoFrequencia === 'mensal' && f.sessaoDia == null) erros.sessaoDia = 'Escolha o dia da sessão.';
+  if (f.sessaoFrequencia === 'semanal' && f.sessaoDia == null) erros.sessaoDia = 'Escolha o dia da semana da sessão.';
+  if (!partes(f.sessaoInicio)) erros.sessaoInicio = 'Escolha a data.';
+  if (f.sessaoHora && !horaValida(f.sessaoHora)) erros.sessaoHora = 'Horário inválido. Use HH:MM.';
   if (f.valor == null || !(f.valor > 0)) erros.valor = 'Informe o valor da cobrança.';
   if (f.frequencia === 'mensal' && f.dia == null) erros.dia = 'Escolha o dia do vencimento.';
   if (f.frequencia === 'semanal' && f.dia == null) erros.dia = 'Escolha o dia da semana.';

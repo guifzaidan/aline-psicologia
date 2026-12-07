@@ -1,4 +1,5 @@
-// Agenda de cobrança de um paciente: de onde saem os vencimentos.
+// Agenda de um paciente: de onde saem os vencimentos das cobranças e as datas das
+// sessões (as duas agendas seguem a mesma regra).
 // - Semanal: toda semana no dia da semana escolhido.
 // - Quinzenal: a cada 14 dias a partir da data-âncora (`inicio`).
 // - Mensal: todo mês no dia escolhido; em mês mais curto, no último dia
@@ -81,4 +82,9 @@ export function descreverAgenda(agenda: Agenda): string {
     case 'mensal':
       return `todo dia ${agenda.dia ?? partes(agenda.inicio)!.dia}`;
   }
+}
+
+/** "toda quarta-feira às 14:00", "a cada 2 semanas", "todo dia 10". */
+export function descreverSessoes(agenda: Agenda, hora: string | null): string {
+  return hora ? `${descreverAgenda(agenda)} às ${hora}` : descreverAgenda(agenda);
 }

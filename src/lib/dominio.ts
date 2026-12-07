@@ -1,5 +1,6 @@
-// Modelo do consultório: paciente com valor e agenda de cobrança próprios, e as
-// cobranças geradas dessa agenda (uma por vencimento).
+// Modelo do consultório: paciente com valor e duas agendas próprias, a de
+// atendimento (as sessões, com a presença de cada uma) e a de cobrança (as
+// cobranças, uma por vencimento).
 
 export type Frequencia = 'semanal' | 'quinzenal' | 'mensal';
 
@@ -61,6 +62,16 @@ export interface Paciente extends Endereco {
   dia: number | null;
   /** Primeiro vencimento possível (AAAA-MM-DD). Na quinzenal é a data-âncora da agenda. */
   inicio: string;
+  /**
+   * Agenda de atendimento (as sessões), mesma regra da de cobrança: o dia é o da semana
+   * (semanal) ou o do mês (mensal), e o início é a âncora da quinzenal. Paciente de antes
+   * dessa agenda segue a de cobrança até ser editado.
+   */
+  sessaoFrequencia: Frequencia;
+  sessaoDia: number | null;
+  sessaoInicio: string;
+  /** Horário da sessão (HH:MM), opcional: ordena o dia na agenda. */
+  sessaoHora: string | null;
   observacoes: string | null;
   ativo: boolean;
   criadoEm: number;
@@ -91,6 +102,37 @@ export function situacao(c: Pick<Cobranca, 'pagoEm' | 'dispensada' | 'vencimento
   if (c.vencimento < hojeIso) return 'atrasada';
   if (c.vencimento === hojeIso) return 'hoje';
   return 'aberta';
+}
+
+export type Presenca = 'compareceu' | 'faltou' | 'desmarcou';
+
+export const PRESENCAS: { valor: Presenca; rotulo: string }[] = [
+  { valor: 'compareceu', rotulo: 'Compareceu' },
+  { valor: 'faltou', rotulo: 'Faltou' },
+  { valor: 'desmarcou', rotulo: 'Desmarcou' },
+];
+
+/** Uma sessão da agenda de atendimento do paciente, com a presença marcada (ou não). */
+export interface Sessao {
+  id: string;
+  pacienteId: string;
+  pacienteNome: string;
+  /** Versão da foto do paciente (ver `urlFoto`). */
+  fotoVersao: number | null;
+  data: string;
+  /** Horário da agenda do paciente (HH:MM), se houver. */
+  hora: string | null;
+  frequencia: Frequencia;
+  /** null: ainda não marcada. */
+  presenca: Presenca | null;
+}
+
+/** Presença marcada; sem marcação, "a marcar" (já chegou o dia) ou "agendada" (ainda não). */
+export type EstadoSessao = Presenca | 'marcar' | 'agendada';
+
+export function estadoSessao(s: Pick<Sessao, 'presenca' | 'data'>, hojeIso: string): EstadoSessao {
+  if (s.presenca) return s.presenca;
+  return s.data <= hojeIso ? 'marcar' : 'agendada';
 }
 
 export interface Configuracoes {

@@ -28,8 +28,8 @@ describe('aplicarSchema', () => {
     const db = createClient({ url: ':memory:' });
     await aplicarSchema(db);
     const { rows } = await db.execute(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`);
-    expect(rows.map(r => String(r.name))).toEqual(['cobrancas', 'configuracoes', 'inscricoes_push', 'pacientes']);
-    expect(await colunas(db, 'pacientes')).toEqual(expect.arrayContaining(['sexo', 'foto']));
+    expect(rows.map(r => String(r.name))).toEqual(['cobrancas', 'configuracoes', 'inscricoes_push', 'pacientes', 'sessoes']);
+    expect(await colunas(db, 'pacientes')).toEqual(expect.arrayContaining(['sexo', 'foto', 'sessao_frequencia', 'sessao_hora']));
   });
 
   it('com o banco em dia, faz uma consulta só', async () => {

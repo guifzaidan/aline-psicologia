@@ -7,14 +7,15 @@ import { createContext, useContext, useSyncExternalStore, type ReactNode } from 
 import { useAcoesApp } from '@/components/acoes-app';
 import { BotaoNovoPaciente } from '@/components/botoes-app';
 import { TransicaoConteudo, type DirecaoNavegacao } from '@/components/transicao';
-import { IconAdicionar, IconAjustes, IconAnterior, IconCobrancas, IconPacientes, IconPainel, IconSeta, MarcaCerebro } from '@/components/icons';
-import { estiloBotao } from '@/components/ui/botao';
+import { IconAdicionar, IconAgenda, IconAjustes, IconAnterior, IconCobrancas, IconPacientes, IconPainel, IconSeta, MarcaCerebro } from '@/components/icons';
+import { BotaoIcone, estiloBotao } from '@/components/ui/botao';
 import { cn } from '@/lib/cn';
 import { CHAVE_MENU, NOME_APP } from '@/lib/marca';
 
 const ABAS = [
   { href: '/', rotulo: 'painel', Icone: IconPainel },
   { href: '/pacientes', rotulo: 'pacientes', Icone: IconPacientes },
+  { href: '/agenda', rotulo: 'agenda', Icone: IconAgenda },
   { href: '/cobrancas', rotulo: 'cobranças', Icone: IconCobrancas },
 ] as const;
 
@@ -29,7 +30,7 @@ function ativa(pathname: string, href: string) {
 
 /**
  * Direção da transição de página: as seções ficam em fila (painel, pacientes,
- * cobranças); ir para uma à direita avança, para uma à esquerda volta.
+ * agenda, cobranças); ir para uma à direita avança, para uma à esquerda volta.
  */
 function direcao(pathname: string, href: string): DirecaoNavegacao[] | undefined {
   const de = ABAS.findIndex(a => ativa(pathname, a.href));
@@ -78,11 +79,12 @@ function BotaoFixarMenu() {
 }
 
 /**
- * As telas vêm prontas no pré-carregamento padrão (App Shell). Cobranças lê o `?mes=` da URL,
- * que fica fora dele: o link pede o pré-carregamento próprio (`prefetch`) para chegar com os dados.
+ * As telas vêm prontas no pré-carregamento padrão (App Shell). Agenda e cobranças leem a URL
+ * (`?semana=`, `?mes=`), que fica fora dele: o link pede o pré-carregamento próprio (`prefetch`)
+ * para chegar com os dados.
  */
 function prefetchDe(href: string): true | undefined {
-  return href === '/cobrancas' ? true : undefined;
+  return href === '/cobrancas' || href === '/agenda' ? true : undefined;
 }
 
 /** Seção na barra de baixo do celular: só o ícone, com o pontinho embaixo da ativa (referência). */
@@ -224,7 +226,13 @@ export function Casca({
               <MarcaCerebro size={28} />
               {NOME_APP}
             </Link>
-            <div className="ml-auto flex items-center gap-1">{sino}</div>
+            {/* Ajustes sobe para cá: a barra de baixo ficou com as quatro seções e o "+". */}
+            <div className="ml-auto flex items-center gap-2">
+              {sino}
+              <BotaoIcone rotulo="Ajustes" claro onClick={abrirAjustes}>
+                <IconAjustes size={19} />
+              </BotaoIcone>
+            </div>
           </header>
 
           <TransicaoConteudo>
@@ -240,7 +248,7 @@ export function Casca({
             className="fixed inset-x-0 bottom-0 z-40 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] desktop:hidden"
             style={{ viewTransitionName: 'barra-baixo' }}
           >
-            {/* Pílula com ícones: duas seções de cada lado e o "+" preto no meio. */}
+            {/* Pílula com ícones: duas seções de cada lado (na ordem da fila) e o "+" preto no meio. */}
             <nav
               aria-label="Seções"
               className="mx-auto grid h-16 max-w-[420px] grid-cols-5 items-center rounded-pilula bg-superficie px-2 shadow-[0_6px_24px_rgba(0,0,0,0.08)]"
@@ -256,16 +264,8 @@ export function Casca({
               >
                 <IconAdicionar size={24} />
               </button>
-              <AbaIcone {...ABAS[2]} atual={ativa(pathname, ABAS[2].href)} tipos={direcao(pathname, ABAS[2].href)} selo={contagem} />
-              <button
-                type="button"
-                onClick={abrirAjustes}
-                aria-label="Ajustes"
-                className="foco flex h-full flex-col items-center justify-center gap-1 rounded-pilula pt-1.5 text-tinta-nav transition-colors hover:text-tinta"
-              >
-                <IconAjustes size={22} />
-                <span className="size-[5px]" />
-              </button>
+              <AbaIcone {...ABAS[2]} atual={ativa(pathname, ABAS[2].href)} tipos={direcao(pathname, ABAS[2].href)} />
+              <AbaIcone {...ABAS[3]} atual={ativa(pathname, ABAS[3].href)} tipos={direcao(pathname, ABAS[3].href)} selo={contagem} />
             </nav>
           </div>
         </div>

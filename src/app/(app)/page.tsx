@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { BotaoFicha, BotaoNovoPaciente } from '@/components/botoes-app';
 import { CabecalhoPagina } from '@/components/casca/casca';
-import { IconCalendario, IconCheckCirculo, IconExterno, IconPacientes, IconPessoa } from '@/components/icons';
+import { IconAgenda, IconCalendario, IconCheckCirculo, IconExterno, IconPacientes, IconPessoa } from '@/components/icons';
 import { BarraFrequencia } from '@/components/painel/barra-frequencia';
 import { GraficoColunas } from '@/components/painel/grafico-colunas';
 import { LegendaCalor, MapaDeCalor } from '@/components/painel/mapa-calor';
@@ -9,6 +9,7 @@ import { Rosca } from '@/components/painel/rosca';
 import { EsqueletoPainel } from '@/components/esqueletos';
 import { CarregarPagina } from '@/components/transicao';
 import { Avatar } from '@/components/ui/avatar';
+import { estiloBotao } from '@/components/ui/botao';
 import { NumeroAnimado } from '@/components/ui/numero-animado';
 import { Vazio } from '@/components/ui/vazio';
 import { DIAS_SEMANA_CURTOS, DIAS_SEMANA_LONGOS, MESES, diaDaSemana, partes } from '@/lib/calendario';
@@ -251,19 +252,49 @@ async function Painel() {
           </div>
 
           <div className="mt-3.5 grid gap-3.5 desktop:grid-cols-[1.45fr_1fr] desktop:items-start">
+            {/* Atendimentos = comparecimentos marcados na agenda (não mais o dia de cada cobrança). */}
             <section className="secao-viva min-w-0 rounded-card bg-superficie px-5 pt-5 pb-5 shadow-card tablet:px-6">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h2 className="text-[15px] font-semibold">atendimentos</h2>
+                <Link
+                  href="/agenda"
+                  prefetch
+                  transitionTypes={['nav-avanca']}
+                  className="foco inline-flex items-center gap-1 rounded text-[13px] font-semibold hover:underline"
+                >
+                  agenda <IconExterno size={14} />
+                </Link>
                 <span className="ml-auto">
                   <LegendaCalor />
                 </span>
               </div>
               {d.mapaCalor.total > 0 ? (
                 <>
-                  <p className="numero-grande mt-1">
-                    <NumeroAnimado valor={d.mapaCalor.total} />
-                  </p>
-                  <p className="mb-4 text-[12px] text-tinta-2">nas últimas 16 semanas, pelo dia de cada cobrança</p>
+                  <div className="mt-1 mb-4 flex flex-wrap items-end gap-x-8 gap-y-3">
+                    <div>
+                      <p className="numero-grande">
+                        <NumeroAnimado valor={d.mapaCalor.total} />
+                      </p>
+                      <p className="text-[12px] text-tinta-2">comparecimentos nas últimas 16 semanas</p>
+                    </div>
+                    {d.presenca.taxa != null && (
+                      <div className="min-w-[150px] flex-1 pb-0.5">
+                        <div className="mb-1.5 flex items-baseline gap-2 text-[12px] text-tinta-2">
+                          frequência de comparecimento
+                          <span className="ml-auto text-[14px] font-bold text-tinta tabular-nums">
+                            <NumeroAnimado valor={Math.round(d.presenca.taxa * 100)} />%
+                          </span>
+                        </div>
+                        <span className="barra block" aria-hidden="true">
+                          <span style={{ width: `${d.presenca.taxa * 100}%` }} />
+                        </span>
+                        <p className="mt-1.5 text-[12px] text-tinta-2">
+                          {d.presenca.faltou} {d.presenca.faltou === 1 ? 'falta' : 'faltas'}
+                          {d.presenca.desmarcou ? `, ${d.presenca.desmarcou} ${d.presenca.desmarcou === 1 ? 'desmarcada' : 'desmarcadas'}` : ''}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                   <MapaDeCalor mapa={d.mapaCalor} hoje={d.hoje} />
                   <div className="mt-6 border-t border-borda pt-5">
                     <div className="mb-3 flex items-center">
@@ -279,8 +310,8 @@ async function Painel() {
                           chave: String(dia),
                           rotulo: DIAS_SEMANA_CURTOS[(dia + 1) % 7],
                           valor: n,
-                          descricao: `${DIAS_SEMANA_LONGOS[(dia + 1) % 7]}: ${n} atendimentos`,
-                          balao: `${n} ${n === 1 ? 'atendimento' : 'atendimentos'}`,
+                          descricao: `${DIAS_SEMANA_LONGOS[(dia + 1) % 7]}: ${n} comparecimentos`,
+                          balao: `${n} ${n === 1 ? 'comparecimento' : 'comparecimentos'}`,
                           dentro: String(n),
                         };
                       })}
@@ -288,7 +319,17 @@ async function Painel() {
                   </div>
                 </>
               ) : (
-                <Vazio compacto Icone={IconCalendario} titulo="Sem atendimentos ainda" texto="Conforme as cobranças acontecem, o mapa das últimas semanas se preenche aqui." />
+                <Vazio
+                  compacto
+                  Icone={IconAgenda}
+                  titulo="Sem comparecimentos marcados"
+                  texto="Marque a presença nas sessões da agenda e o mapa das últimas semanas se preenche aqui."
+                  acao={
+                    <Link href="/agenda" prefetch transitionTypes={['nav-avanca']} className={estiloBotao({ variante: 'secundario', tamanho: 'sm' })}>
+                      Abrir a agenda
+                    </Link>
+                  }
+                />
               )}
             </section>
 
@@ -296,12 +337,12 @@ async function Painel() {
               <section className="secao-viva rounded-card bg-superficie px-5 pt-5 pb-5 shadow-card tablet:px-6">
                 <div className="mb-4 flex items-center">
                   <h2 className="text-[15px] font-semibold">por frequência</h2>
-                  <span className="ml-auto text-[13px] text-tinta-nav">ativos</span>
+                  <span className="ml-auto text-[13px] text-tinta-nav">sessões dos ativos</span>
                 </div>
                 {d.pacientesAtivos ? (
                   <BarraFrequencia porFrequencia={d.porFrequencia} />
                 ) : (
-                  <Vazio compacto Icone={IconPacientes} titulo="Nenhum paciente ativo" texto="Os ativos aparecem divididos por frequência." />
+                  <Vazio compacto Icone={IconPacientes} titulo="Nenhum paciente ativo" texto="Os ativos aparecem divididos pela frequência das sessões." />
                 )}
               </section>
 

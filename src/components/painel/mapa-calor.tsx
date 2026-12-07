@@ -1,10 +1,18 @@
 import { DIAS_SEMANA_CURTOS, MESES_CURTOS, partes } from '@/lib/calendario';
 import { cn } from '@/lib/cn';
-import { dataPilula, reais } from '@/lib/formato';
+import { dataPilula } from '@/lib/formato';
 import type { MapaCalor } from '@/lib/mapa-calor';
 
 /** Linhas do mapa: 0 = segunda ... 6 = domingo (DIAS_SEMANA_CURTOS começa no domingo). */
 const ROTULO_LINHA = (d: number) => DIAS_SEMANA_CURTOS[(d + 1) % 7];
+
+/** "2 comparecimentos, 1 falta", "nenhum atendimento". */
+function balaoDia(n: number, faltas: number) {
+  const itens = [];
+  if (n) itens.push(`${n} ${n === 1 ? 'comparecimento' : 'comparecimentos'}`);
+  if (faltas) itens.push(`${faltas} ${faltas === 1 ? 'falta' : 'faltas'}`);
+  return itens.length ? itens.join(', ') : 'nenhum atendimento';
+}
 
 /**
  * Mapa de calor dos atendimentos (referência "tarefas concluídas"): semanas em
@@ -24,7 +32,7 @@ export function MapaDeCalor({ mapa, hoje }: { mapa: MapaCalor; hoje: string }) {
   return (
     <div>
       <p className="sr-only">
-        {mapa.total} atendimentos nas últimas {colunas} semanas.
+        {mapa.total} comparecimentos nas últimas {colunas} semanas.
       </p>
       <div className="flex gap-2">
         {/* Dias da semana à esquerda */}
@@ -57,7 +65,7 @@ export function MapaDeCalor({ mapa, hoje }: { mapa: MapaCalor; hoje: string }) {
                       {dia.iso === hoje ? 'hoje' : dataPilula(dia.iso, ano)}
                       {dia.futuro
                         ? ' - ainda não chegou'
-                        : ` - ${dia.n === 0 ? 'nenhum atendimento' : `${dia.n} ${dia.n === 1 ? 'atendimento' : 'atendimentos'}, ${reais(dia.valor)}`}`}
+                        : ` - ${balaoDia(dia.n, dia.faltas)}`}
                     </span>
                   </span>
                 );

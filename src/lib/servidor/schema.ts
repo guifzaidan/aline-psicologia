@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS pacientes (
   frequencia TEXT NOT NULL CHECK (frequencia IN ('semanal', 'quinzenal', 'mensal')),
   dia INTEGER,
   inicio TEXT NOT NULL,
+  sessao_frequencia TEXT,
+  sessao_dia INTEGER,
+  sessao_inicio TEXT,
+  sessao_hora TEXT,
   observacoes TEXT,
   ativo INTEGER NOT NULL DEFAULT 1,
   criado_em INTEGER NOT NULL,
@@ -44,6 +48,19 @@ CREATE TABLE IF NOT EXISTS cobrancas (
 );
 
 CREATE INDEX IF NOT EXISTS cobrancas_vencimento ON cobrancas (vencimento);
+
+-- Uma sessão por data da agenda de atendimento do paciente, com a presença
+-- (compareceu, faltou, desmarcou; NULL enquanto não marcada). Paciente + data é único.
+CREATE TABLE IF NOT EXISTS sessoes (
+  id TEXT PRIMARY KEY,
+  paciente_id TEXT NOT NULL REFERENCES pacientes(id) ON DELETE CASCADE,
+  data TEXT NOT NULL,
+  presenca TEXT CHECK (presenca IN ('compareceu', 'faltou', 'desmarcou')),
+  criado_em INTEGER NOT NULL,
+  UNIQUE (paciente_id, data)
+);
+
+CREATE INDEX IF NOT EXISTS sessoes_data ON sessoes (data);
 
 -- Uma linha só (id = 1): nome da profissional, chave Pix, modelo da mensagem e
 -- as chaves VAPID das notificações (geradas na primeira vez que alguém ativa).
@@ -74,6 +91,11 @@ CREATE TABLE IF NOT EXISTS inscricoes_push (
 export const COLUNAS_NOVAS: { tabela: string; coluna: string; definicao: string }[] = [
   { tabela: 'pacientes', coluna: 'sexo', definicao: 'TEXT' },
   { tabela: 'pacientes', coluna: 'foto', definicao: 'TEXT' },
+  // Agenda de atendimento (NULL: segue a de cobrança).
+  { tabela: 'pacientes', coluna: 'sessao_frequencia', definicao: 'TEXT' },
+  { tabela: 'pacientes', coluna: 'sessao_dia', definicao: 'INTEGER' },
+  { tabela: 'pacientes', coluna: 'sessao_inicio', definicao: 'TEXT' },
+  { tabela: 'pacientes', coluna: 'sessao_hora', definicao: 'TEXT' },
 ];
 
 /** Tabelas do SCHEMA (para conferir se o banco já tem todas). */

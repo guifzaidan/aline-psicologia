@@ -1,13 +1,14 @@
 // Mapa de calor dos atendimentos: semanas em colunas (de segunda a domingo) e
 // dias da semana em linhas, com a intensidade pela quantidade de atendimentos.
-// "Atendimento" aqui é cada cobrança não dispensada, no dia do vencimento: para
-// semanais e quinzenais é o dia da sessão; para mensais, o dia do pagamento.
+// "Atendimento" aqui é cada sessão em que o paciente compareceu (marcada na
+// agenda); as faltas do dia vão junto, só para o balão.
 import { diaDaSemana, somarDias } from './calendario';
 
 export interface DiaCalor {
   iso: string;
+  /** Comparecimentos no dia. */
   n: number;
-  valor: number;
+  faltas: number;
   /** Depois de hoje: ainda não aconteceu (aparece só em contorno). */
   futuro: boolean;
   /** 0 a 4, para a cor (0 = nenhum). */
@@ -29,7 +30,7 @@ export function segundaDaSemana(iso: string): string {
   return somarDias(iso, -((diaDaSemana(iso) + 6) % 7));
 }
 
-export function montarMapaCalor(contagens: Map<string, { n: number; valor: number }>, hoje: string, quantasSemanas = 16): MapaCalor {
+export function montarMapaCalor(contagens: Map<string, { n: number; faltas: number }>, hoje: string, quantasSemanas = 16): MapaCalor {
   const inicio = somarDias(segundaDaSemana(hoje), -7 * (quantasSemanas - 1));
   const porDiaSemana = [0, 0, 0, 0, 0, 0, 0];
   let total = 0;
@@ -47,7 +48,7 @@ export function montarMapaCalor(contagens: Map<string, { n: number; valor: numbe
         porDiaSemana[d] += n;
         maximo = Math.max(maximo, n);
       }
-      dias.push({ iso, n, valor: futuro ? 0 : (c?.valor ?? 0), futuro, nivel: 0 });
+      dias.push({ iso, n, faltas: futuro ? 0 : (c?.faltas ?? 0), futuro, nivel: 0 });
     }
     semanas.push(dias);
   }

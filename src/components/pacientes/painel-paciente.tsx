@@ -1,10 +1,11 @@
 'use client';
 
 // Cadastro e ficha do paciente. Novo: abre vazio. Com id: busca a ficha no
-// servidor (dados + histórico de cobranças) e abre para editar.
+// servidor (dados + histórico de cobranças e de sessões) e abre para editar.
 import { useEffect, useRef, useState, useTransition } from 'react';
 import { abrirFichaPaciente, excluirPaciente, salvarPaciente } from '@/app/acoes';
-import { IconCobrancas, IconExcluir, IconWhatsapp } from '@/components/icons';
+import { LinhaSessaoFicha } from '@/components/agenda/linha-sessao';
+import { IconAgenda, IconCobrancas, IconExcluir, IconWhatsapp } from '@/components/icons';
 import { Vazio } from '@/components/ui/vazio';
 import { resumoErros, validarPaciente, type CampoPaciente, type ErrosPaciente } from '@/lib/validacao-paciente';
 import { EsqueletoFormulario } from '@/components/esqueletos';
@@ -24,9 +25,21 @@ import {
 } from '@/components/ui/linhas';
 import { ErroFormulario, Painel, RodapePainel } from '@/components/ui/painel';
 import { SeloSituacao } from '@/components/ui/selo';
-import { descreverAgenda, proximosVencimentos } from '@/lib/agenda';
+import { descreverAgenda, descreverSessoes, proximosVencimentos } from '@/lib/agenda';
 import { DIAS_SEMANA_CURTOS, DIAS_SEMANA_LONGOS, hoje } from '@/lib/calendario';
-import { FREQUENCIAS, SEXOS, situacao, urlFoto, type Cobranca, type Frequencia, type Paciente, type Sexo } from '@/lib/dominio';
+import {
+  FREQUENCIAS,
+  SEXOS,
+  situacao,
+  urlFoto,
+  type Cobranca,
+  type Frequencia,
+  type Paciente,
+  type Presenca,
+  type Sessao,
+  type Sexo,
+} from '@/lib/dominio';
+import { resumirPresenca } from '@/lib/presenca';
 import {
   cpfValido,
   dataCurta,
@@ -37,6 +50,7 @@ import {
   mascaraCep,
   mascaraCpf,
   mascaraData,
+  mascaraHora,
   mascaraTelefone,
   reais,
   soDigitos,
@@ -63,6 +77,13 @@ interface Formulario {
   frequencia: Frequencia;
   dia: number | null;
   inicio: string;
+  /** Agenda de atendimento (as sessões). */
+  sessaoFrequencia: Frequencia;
+  sessaoDia: number | null;
+  sessaoInicio: string;
+  sessaoHora: string;
+  /** A cobrança segue a agenda de atendimento (e os campos da cobrança somem). */
+  cobrarNaSessao: boolean;
   observacoes: string;
   ativo: boolean;
 }
@@ -87,6 +108,11 @@ function vazio(): Formulario {
     frequencia: 'semanal',
     dia: null,
     inicio: hoje(),
+    sessaoFrequencia: 'semanal',
+    sessaoDia: null,
+    sessaoInicio: hoje(),
+    sessaoHora: '',
+    cobrarNaSessao: true,
     observacoes: '',
     ativo: true,
   };
@@ -112,9 +138,19 @@ function doPaciente(p: Paciente): Formulario {
     frequencia: p.frequencia,
     dia: p.dia,
     inicio: p.inicio,
+    sessaoFrequencia: p.sessaoFrequencia,
+    sessaoDia: p.sessaoDia,
+    sessaoInicio: p.sessaoInicio,
+    sessaoHora: p.sessaoHora ?? '',
+    cobrarNaSessao: p.frequencia === p.sessaoFrequencia && p.dia === p.sessaoDia && p.inicio === p.sessaoInicio,
     observacoes: p.observacoes ?? '',
     ativo: p.ativo,
   };
+}
+
+/** Com "cobrar no dia da sessão", a agenda de cobrança é a de atendimento. */
+function comCobranca(f: Formulario): Formulario {
+  return f.cobrarNaSessao ? { ...f, frequencia: f.sessaoFrequencia, dia: f.sessaoDia, inicio: f.sessaoInicio } : f;
 }
 
 const OPCOES_SEMANA = DIAS_SEMANA_CURTOS.map((d, i) => ({ valor: i, rotulo: d, titulo: DIAS_SEMANA_LONGOS[i] }));
@@ -143,6 +179,7 @@ export function PainelPaciente({
   const [form, setForm] = useState<Formulario>(vazio);
   const [carregando, setCarregando] = useState(!!id);
   const [historico, setHistorico] = useState<Cobranca[]>([]);
+  const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   /** Erro de cada campo: a linha fica em vermelho com a mensagem embaixo. */
@@ -163,6 +200,7 @@ export function PainelPaciente({
       if (ficha) {
         setForm(doPaciente(ficha.paciente));
         setHistorico(ficha.cobrancas);
+        setSessoes(ficha.sessoes);
       } else setErro('Paciente não encontrado.');
       setCarregando(false);
     });
@@ -219,9 +257,23 @@ export function PainelPaciente({
   const nascimentoIso = lerDataBr(form.nascimento);
   const anos = nascimentoIso ? idade(nascimentoIso, hojeIso) : null;
   const cpfCompleto = soDigitos(form.cpf).length === 11;
-  const agendaPronta = form.frequencia === 'quinzenal' || form.dia != null;
-  const agenda = { frequencia: form.frequencia, dia: form.frequencia === 'quinzenal' ? null : form.dia, inicio: form.inicio };
-  const proximas = agendaPronta ? proximosVencimentos(agenda, form.inicio > hojeIso ? form.inicio : hojeIso, 3) : [];
+  const efetivo = comCobranca(form);
+  const agendaPronta = efetivo.frequencia === 'quinzenal' || efetivo.dia != null;
+  const agenda = { frequencia: efetivo.frequencia, dia: efetivo.frequencia === 'quinzenal' ? null : efetivo.dia, inicio: efetivo.inicio };
+  const proximas = agendaPronta ? proximosVencimentos(agenda, efetivo.inicio > hojeIso ? efetivo.inicio : hojeIso, 3) : [];
+  const sessoesProntas = form.sessaoFrequencia === 'quinzenal' || form.sessaoDia != null;
+  const agendaSessoes = {
+    frequencia: form.sessaoFrequencia,
+    dia: form.sessaoFrequencia === 'quinzenal' ? null : form.sessaoDia,
+    inicio: form.sessaoInicio,
+  };
+  const proximasSessoes = sessoesProntas
+    ? proximosVencimentos(agendaSessoes, form.sessaoInicio > hojeIso ? form.sessaoInicio : hojeIso, 3)
+    : [];
+  const presenca = resumirPresenca(sessoes, hojeIso);
+  const sessoesPassadas = sessoes.filter(s => s.data <= hojeIso).length;
+  const marcarNaFicha = (sessaoId: string, nova: Presenca | null) =>
+    setSessoes(lista => lista.map(s => (s.id === sessaoId ? { ...s, presenca: nova } : s)));
   const anoAtual = Number(hojeIso.slice(0, 4));
 
   const mostrarErros = (novos: ErrosPaciente, geral?: string) => {
@@ -232,7 +284,12 @@ export function PainelPaciente({
 
   const salvar = () => {
     // Confere no aparelho antes de enviar: o que falta fica em vermelho na hora.
-    const faltando = validarPaciente(form);
+    const faltando = validarPaciente(efetivo);
+    // Cobrando no dia da sessão, quem aponta o dia e a data é a agenda de atendimento.
+    if (form.cobrarNaSessao) {
+      delete faltando.dia;
+      delete faltando.inicio;
+    }
     if (Object.keys(faltando).length) return mostrarErros(faltando);
     iniciarSalvar(async () => {
       const r = await salvarPaciente({
@@ -251,9 +308,13 @@ export function PainelPaciente({
         cidade: form.cidade,
         uf: form.uf,
         valor: form.valor ?? Number.NaN,
-        frequencia: form.frequencia,
-        dia: form.frequencia === 'quinzenal' ? null : form.dia,
-        inicio: form.inicio,
+        frequencia: efetivo.frequencia,
+        dia: efetivo.frequencia === 'quinzenal' ? null : efetivo.dia,
+        inicio: efetivo.inicio,
+        sessaoFrequencia: form.sessaoFrequencia,
+        sessaoDia: form.sessaoFrequencia === 'quinzenal' ? null : form.sessaoDia,
+        sessaoInicio: form.sessaoInicio,
+        sessaoHora: form.sessaoHora,
         observacoes: form.observacoes,
         ativo: form.ativo,
       });
@@ -279,7 +340,7 @@ export function PainelPaciente({
         aberto={aberto}
         aoFechar={aoFechar}
         titulo={id ? form.nome.trim() || 'Ficha do paciente' : 'Novo paciente'}
-        descricao="Dados do paciente e a agenda de cobrança"
+        descricao="Dados do paciente e as agendas de atendimento e de cobrança"
         rodape={
           carregando ? undefined : (
             <RodapePainel
@@ -289,6 +350,41 @@ export function PainelPaciente({
           )
         }
         subtelas={{
+          sessoes: {
+            titulo: 'Histórico de sessões',
+            conteudo: (
+              <>
+                {presenca.taxa != null && (
+                  <div className="mt-2 rounded-cartao bg-superficie p-4 shadow-card">
+                    <div className="flex items-baseline">
+                      <span className="text-[13px] text-tinta-2">frequência de comparecimento</span>
+                      <span className="ml-auto text-[24px] font-bold tracking-tight tabular-nums">{Math.round(presenca.taxa * 100)}%</span>
+                    </div>
+                    <span className="barra mt-2 block" aria-hidden="true">
+                      <span style={{ width: `${presenca.taxa * 100}%` }} />
+                    </span>
+                    <p className="mt-2 text-[12.5px] text-tinta-2">
+                      {presenca.compareceu} {presenca.compareceu === 1 ? 'presença' : 'presenças'}, {presenca.faltou}{' '}
+                      {presenca.faltou === 1 ? 'falta' : 'faltas'}
+                      {presenca.desmarcou ? `, ${presenca.desmarcou} ${presenca.desmarcou === 1 ? 'desmarcada' : 'desmarcadas'}` : ''}
+                    </p>
+                  </div>
+                )}
+                <Grupo rodape="As próximas sessões aparecem para poder desmarcar com antecedência.">
+                  {sessoes.length ? (
+                    sessoes.map(s => <LinhaSessaoFicha key={s.id} sessao={s} hoje={hojeIso} aoMarcar={marcarNaFicha} />)
+                  ) : (
+                    <Vazio
+                      compacto
+                      Icone={IconAgenda}
+                      titulo="Nenhuma sessão ainda"
+                      texto="As sessões aparecem aqui e na agenda conforme a agenda de atendimento do paciente."
+                    />
+                  )}
+                </Grupo>
+              </>
+            ),
+          },
           historico: {
             titulo: 'Histórico de cobranças',
             conteudo: (
@@ -322,7 +418,7 @@ export function PainelPaciente({
         }}
       >
         {carregando ? (
-          <EsqueletoFormulario grupos={[4, 7, 4]} />
+          <EsqueletoFormulario grupos={[5, 7, 4, 3]} />
         ) : (
           <>
             <ErroFormulario erro={erro} tentativa={tentativa} />
@@ -458,6 +554,66 @@ export function PainelPaciente({
             </Grupo>
 
             <Grupo
+              titulo="Atendimento"
+              rodape={
+                sessoesProntas ? (
+                  <span key={proximasSessoes.join()} className="troca block">
+                    <strong className="font-semibold text-tinta">
+                      Sessões {descreverSessoes(agendaSessoes, form.sessaoHora.length === 5 ? form.sessaoHora : null)}.
+                    </strong>{' '}
+                    Próximas: {proximasSessoes.map(v => dataPilula(v, anoAtual)).join(', ')}.
+                  </span>
+                ) : (
+                  'Quando o paciente vem: as sessões entram na agenda para marcar a presença.'
+                )
+              }
+            >
+              <Segmentado
+                rotulo="Frequência das sessões"
+                opcoes={FREQUENCIAS}
+                valor={form.sessaoFrequencia}
+                aoMudar={v => {
+                  mudar('sessaoFrequencia', v);
+                  // Trocou a frequência: o dia escolhido (e o erro dele) recomeça.
+                  mudar('sessaoDia', null);
+                }}
+              />
+              {form.sessaoFrequencia === 'semanal' && (
+                <GradeEscolha
+                  rotulo="Dia da sessão"
+                  opcoes={OPCOES_SEMANA}
+                  valor={form.sessaoDia}
+                  aoMudar={v => mudar('sessaoDia', v)}
+                  erro={erros.sessaoDia}
+                />
+              )}
+              {form.sessaoFrequencia === 'mensal' && (
+                <GradeEscolha
+                  rotulo="Dia da sessão"
+                  opcoes={OPCOES_MES}
+                  valor={form.sessaoDia}
+                  aoMudar={v => mudar('sessaoDia', v)}
+                  erro={erros.sessaoDia}
+                />
+              )}
+              <LinhaData
+                rotulo={form.sessaoFrequencia === 'quinzenal' ? 'Primeira sessão' : 'Sessões a partir de'}
+                valor={form.sessaoInicio}
+                aoMudar={v => v && mudar('sessaoInicio', v)}
+                erro={erros.sessaoInicio}
+              />
+              <LinhaMascara
+                rotulo="Horário"
+                valor={form.sessaoHora}
+                aoMudar={v => mudar('sessaoHora', v)}
+                mascara={mascaraHora}
+                modo="numeric"
+                placeholder="Opcional, ex.: 14:00"
+                erro={erros.sessaoHora}
+              />
+            </Grupo>
+
+            <Grupo
               titulo="Cobrança"
               rodape={
                 agendaPronta && form.valor ? (
@@ -481,28 +637,42 @@ export function PainelPaciente({
                 placeholder="R$ 0,00"
                 erro={erros.valor}
               />
-              <Segmentado
-                rotulo="Frequência"
-                opcoes={FREQUENCIAS}
-                valor={form.frequencia}
+              <LinhaInterruptor
+                rotulo="Cobrar no dia da sessão"
+                dica="A cobrança segue a agenda de atendimento."
+                ligado={form.cobrarNaSessao}
                 aoMudar={v => {
-                  mudar('frequencia', v);
-                  // Trocou a frequência: o dia escolhido (e o erro dele) recomeça.
-                  mudar('dia', null);
+                  // Desligou: a agenda de cobrança começa igual à de atendimento, para só ajustar.
+                  if (!v) setForm(f => ({ ...comCobranca(f), cobrarNaSessao: false }));
+                  else mudar('cobrarNaSessao', true);
                 }}
               />
-              {form.frequencia === 'semanal' && (
-                <GradeEscolha rotulo="Dia do vencimento" opcoes={OPCOES_SEMANA} valor={form.dia} aoMudar={v => mudar('dia', v)} erro={erros.dia} />
+              {!form.cobrarNaSessao && (
+                <>
+                  <Segmentado
+                    rotulo="Frequência"
+                    opcoes={FREQUENCIAS}
+                    valor={form.frequencia}
+                    aoMudar={v => {
+                      mudar('frequencia', v);
+                      // Trocou a frequência: o dia escolhido (e o erro dele) recomeça.
+                      mudar('dia', null);
+                    }}
+                  />
+                  {form.frequencia === 'semanal' && (
+                    <GradeEscolha rotulo="Dia do vencimento" opcoes={OPCOES_SEMANA} valor={form.dia} aoMudar={v => mudar('dia', v)} erro={erros.dia} />
+                  )}
+                  {form.frequencia === 'mensal' && (
+                    <GradeEscolha rotulo="Dia do vencimento" opcoes={OPCOES_MES} valor={form.dia} aoMudar={v => mudar('dia', v)} erro={erros.dia} />
+                  )}
+                  <LinhaData
+                    rotulo={form.frequencia === 'quinzenal' ? 'Primeiro vencimento' : 'Cobrar a partir de'}
+                    valor={form.inicio}
+                    aoMudar={v => v && mudar('inicio', v)}
+                    erro={erros.inicio}
+                  />
+                </>
               )}
-              {form.frequencia === 'mensal' && (
-                <GradeEscolha rotulo="Dia do vencimento" opcoes={OPCOES_MES} valor={form.dia} aoMudar={v => mudar('dia', v)} erro={erros.dia} />
-              )}
-              <LinhaData
-                rotulo={form.frequencia === 'quinzenal' ? 'Primeiro vencimento' : 'Cobrar a partir de'}
-                valor={form.inicio}
-                aoMudar={v => v && mudar('inicio', v)}
-                erro={erros.inicio}
-              />
             </Grupo>
 
             <Grupo titulo="Observações">
@@ -518,6 +688,18 @@ export function PainelPaciente({
               <>
                 <Grupo>
                   <Linha
+                    rotulo="Histórico de sessões"
+                    valor={
+                      presenca.taxa != null
+                        ? `${Math.round(presenca.taxa * 100)}% de presença`
+                        : sessoesPassadas
+                          ? `${sessoesPassadas}`
+                          : null
+                    }
+                    vazio="Nenhuma"
+                    subtela="sessoes"
+                  />
+                  <Linha
                     rotulo="Histórico de cobranças"
                     valor={historico.length ? `${historico.length}` : null}
                     vazio="Nenhuma"
@@ -525,7 +707,7 @@ export function PainelPaciente({
                   />
                   <LinhaInterruptor
                     rotulo="Paciente ativo"
-                    dica="Inativo não gera cobranças novas."
+                    dica="Inativo não gera cobranças nem sessões novas."
                     ligado={form.ativo}
                     aoMudar={v => mudar('ativo', v)}
                   />
@@ -548,7 +730,8 @@ export function PainelPaciente({
         titulo={`Excluir ${form.nome || 'paciente'}?`}
         texto={
           <>
-            Apaga o cadastro e {historico.length ? `as ${historico.length} cobranças do histórico` : 'o histórico de cobranças'}.
+            Apaga o cadastro, {historico.length ? `as ${historico.length} cobranças do histórico` : 'o histórico de cobranças'} e as sessões
+            com a presença marcada.
             Não dá para desfazer. Para só parar de cobrar, deixe o paciente inativo.
           </>
         }

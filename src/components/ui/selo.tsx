@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { IconCheck } from '@/components/icons';
 import { cn } from '@/lib/cn';
-import type { Situacao } from '@/lib/dominio';
+import type { EstadoSessao, Situacao } from '@/lib/dominio';
 
 // Pílulas de estado como nas referências: neutro em cinza, atenção em
 // contorno tracejado, urgente em preto. Sem cor: o contraste é a mensagem.
@@ -42,6 +42,26 @@ export function SeloSituacao({ situacao, className }: { situacao: Situacao; clas
   return (
     <Pilula tom={s.tom} className={className}>
       {situacao === 'paga' && <IconCheck size={13} strokeWidth={2.4} />}
+      {s.rotulo}
+    </Pilula>
+  );
+}
+
+// Presença na sessão, pelo mesmo contraste: falta em preto (pede atenção), "a marcar"
+// tracejado (o dia chegou e falta marcar), agendada em cinza, desmarcada apagada.
+const PRESENCAS_SELO: Record<EstadoSessao, { tom: TomPilula; rotulo: string }> = {
+  compareceu: { tom: 'contorno', rotulo: 'compareceu' },
+  faltou: { tom: 'urgente', rotulo: 'faltou' },
+  desmarcou: { tom: 'apagado', rotulo: 'desmarcou' },
+  marcar: { tom: 'atencao', rotulo: 'a marcar' },
+  agendada: { tom: 'neutro', rotulo: 'agendada' },
+};
+
+export function SeloPresenca({ estado, className }: { estado: EstadoSessao; className?: string }) {
+  const s = PRESENCAS_SELO[estado];
+  return (
+    <Pilula tom={s.tom} className={className}>
+      {estado === 'compareceu' && <IconCheck size={13} strokeWidth={2.4} />}
       {s.rotulo}
     </Pilula>
   );

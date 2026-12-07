@@ -216,6 +216,54 @@ export function EsqueletoCobrancas() {
   );
 }
 
+/** Linha de sessão: horário, avatar, nome e apoio, selo e os botões de presença. */
+function LinhaSessao() {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-borda py-3.5 first:border-t-0">
+      <B className="h-3.5 w-[42px] shrink-0" />
+      <B className="size-10 shrink-0" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <B className="h-3.5 w-36 max-w-full" />
+        <B className="h-2.5 w-24" />
+      </div>
+      <div className="flex w-full items-center gap-2 tablet:w-auto">
+        <B className="mr-auto h-[26px] w-20 tablet:mr-0" />
+        <B className="h-[34px] w-[82px]" />
+        <B className="h-[34px] w-[124px]" />
+      </div>
+    </div>
+  );
+}
+
+export function EsqueletoAgenda() {
+  return (
+    <Esqueleto rotulo="Carregando a agenda">
+      <Cabecalho largura="w-40" apoio={false} ferramenta="w-[220px]" />
+      <B className="mb-4 h-11 w-[220px] desktop:hidden" />
+      <div className="grid grid-cols-2 gap-3 tablet:grid-cols-[1.4fr_1fr_1fr] desktop:gap-3.5">
+        <div className="col-span-2 flex flex-col gap-3 rounded-card bg-superficie px-[22px] py-5 shadow-card tablet:col-span-1">
+          <B className="h-3 w-28" />
+          <B className="h-8 w-24 rounded-xl" />
+          <B className="h-1.5 w-full" />
+        </div>
+        <CartaoIndicador />
+        <CartaoIndicador escuro />
+      </div>
+      {/* Um cartão por dia */}
+      <div className="mt-6 flex flex-col gap-3.5">
+        {[3, 2].map((linhas, i) => (
+          <div key={i} className="rounded-card bg-superficie px-5 pt-5 pb-2 shadow-card tablet:px-6">
+            <B className="mb-2 h-4 w-40" />
+            {Array.from({ length: linhas }, (_, j) => (
+              <LinhaSessao key={j} />
+            ))}
+          </div>
+        ))}
+      </div>
+    </Esqueleto>
+  );
+}
+
 /** Formulário em grupos de linhas (ficha do paciente, ajustes) enquanto carrega. */
 export function EsqueletoFormulario({ grupos = [4, 5, 3] }: { grupos?: number[] }) {
   return (

@@ -1,8 +1,9 @@
-// Popula o banco LOCAL (local.db) com pacientes e cobranças fictícios para ver
+// Popula o banco LOCAL (local.db) com pacientes, cobranças e sessões fictícios para ver
 // o sistema funcionando:   npm run db:exemplo   (ou com --limpar para recomeçar)
 // Nunca roda no Turso: recusa quando TURSO_DATABASE_URL está definido.
 import { createClient } from '@libsql/client';
 import { vencimentosEntre } from '../src/lib/agenda';
+import { somarDias } from '../src/lib/calendario';
 import { hoje, horizonte } from './exemplo-datas';
 import { aplicarSchema } from '../src/lib/servidor/schema';
 
@@ -20,7 +21,7 @@ if (Number(rows[0].n) > 0) {
     console.error('O banco local já tem pacientes. Rode com --limpar para apagar tudo e recriar o exemplo.');
     process.exit(1);
   }
-  await db.executeMultiple('DELETE FROM cobrancas; DELETE FROM pacientes; DELETE FROM configuracoes;');
+  await db.executeMultiple('DELETE FROM sessoes; DELETE FROM cobrancas; DELETE FROM pacientes; DELETE FROM configuracoes;');
 }
 
 /** CPF fictício com dígitos verificadores válidos. */
@@ -48,12 +49,17 @@ const pacientes: {
   dia: number | null;
   inicio: string;
   ativo?: boolean;
+  /** Agenda de atendimento, quando não é a mesma da cobrança (ex.: paga por mês, vem toda semana). */
+  sessao?: { frequencia: Freq; dia: number | null; inicio: string };
+  /** Horário da sessão. */
+  hora: string;
   /** Vencimentos que ficam sem pagar (viram "atrasadas"). */
   emAberto?: string[];
   observacoes?: string;
 }[] = [
   {
     nome: 'Marina Costa Ribeiro',
+    hora: '14:00',
     sexo: 'F',
     nascimento: '1991-03-14',
     cpfBase: '529982247',
@@ -67,6 +73,7 @@ const pacientes: {
   },
   {
     nome: 'Rafael Nogueira',
+    hora: '19:00',
     sexo: 'M',
     nascimento: '1987-11-02',
     cpfBase: '381245770',
@@ -80,6 +87,8 @@ const pacientes: {
   },
   {
     nome: 'Beatriz Albuquerque',
+    hora: '10:00',
+    sessao: { frequencia: 'semanal', dia: 2, inicio: '2026-07-07' },
     sexo: 'F',
     nascimento: '1979-06-27',
     cpfBase: '214578903',
@@ -92,6 +101,7 @@ const pacientes: {
   },
   {
     nome: 'Lucas Fernandes Lima',
+    hora: '17:30',
     sexo: 'M',
     nascimento: '2004-01-19',
     cpfBase: '702331458',
@@ -105,6 +115,8 @@ const pacientes: {
   },
   {
     nome: 'Helena Duarte',
+    hora: '16:00',
+    sessao: { frequencia: 'semanal', dia: 4, inicio: '2026-08-20' },
     sexo: 'F',
     nascimento: '1995-09-08',
     cpfBase: '845120367',
@@ -117,6 +129,7 @@ const pacientes: {
   },
   {
     nome: 'João Pedro Martins',
+    hora: '08:30',
     sexo: 'M',
     nascimento: '1999-12-30',
     cpfBase: '137904625',
@@ -129,6 +142,8 @@ const pacientes: {
   },
   {
     nome: 'Camila Rocha Prado',
+    hora: '18:00',
+    sessao: { frequencia: 'quinzenal', dia: null, inicio: '2026-06-22' },
     sexo: 'F',
     nascimento: '1984-04-11',
     cpfBase: '963258014',
@@ -142,6 +157,7 @@ const pacientes: {
   },
   {
     nome: 'Thiago Barbosa',
+    hora: '11:00',
     sexo: 'M',
     nascimento: '1990-07-23',
     cpfBase: '456789123',
@@ -154,6 +170,7 @@ const pacientes: {
   },
   {
     nome: 'Patrícia Gomes',
+    hora: '09:00',
     sexo: 'F',
     nascimento: '1976-02-05',
     cpfBase: '258147369',
@@ -167,6 +184,10 @@ const pacientes: {
   },
 ];
 
+function agendaSessoes(p: (typeof pacientes)[number]) {
+  return p.sessao ?? { frequencia: p.frequencia, dia: p.dia, inicio: p.inicio };
+}
+
 const formas = ['pix', 'pix', 'pix', 'transferencia', 'dinheiro', 'cartao'];
 let sorte = 7;
 const acaso = (n: number) => {
@@ -176,17 +197,22 @@ const acaso = (n: number) => {
 
 const agora = Date.now();
 let cobrancas = 0;
+let sessoes = 0;
+/** As sessões de exemplo cobrem as 16 semanas do mapa do painel. */
+const inicioMapa = somarDias(hoje, -7 * 16);
 for (const [i, p] of pacientes.entries()) {
   const id = crypto.randomUUID();
   const [cep, logradouro, numero, bairro, cidade, uf, complemento] = p.endereco;
   const ativo = p.ativo ?? true;
   await db.execute({
     sql: `INSERT INTO pacientes (id, nome, sexo, nascimento, cpf, telefone, cep, logradouro, numero, complemento, bairro, cidade, uf,
-            valor, frequencia, dia, inicio, observacoes, ativo, criado_em, atualizado_em)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            valor, frequencia, dia, inicio, sessao_frequencia, sessao_dia, sessao_inicio, sessao_hora, observacoes, ativo,
+            criado_em, atualizado_em)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       id, p.nome, p.sexo, p.nascimento, cpf(p.cpfBase), p.telefone, cep, logradouro, numero, complemento, bairro, cidade, uf,
-      p.valor, p.frequencia, p.dia, p.inicio, p.observacoes ?? null, ativo ? 1 : 0, agora - (pacientes.length - i) * 86_400_000, agora,
+      p.valor, p.frequencia, p.dia, p.inicio, agendaSessoes(p).frequencia, agendaSessoes(p).dia, agendaSessoes(p).inicio, p.hora,
+      p.observacoes ?? null, ativo ? 1 : 0, agora - (pacientes.length - i) * 86_400_000, agora,
     ],
   });
   // Inativa: parou de vir em setembro.
@@ -201,6 +227,19 @@ for (const [i, p] of pacientes.entries()) {
     });
     cobrancas++;
   }
+  // Sessões: as passadas quase todas com presença (algumas faltas e desmarcadas); as dos
+  // últimos dois dias ficam sem marcar, para a agenda mostrar o "a marcar".
+  const agendaS = agendaSessoes(p);
+  const deS = agendaS.inicio > inicioMapa ? agendaS.inicio : inicioMapa;
+  for (const d of vencimentosEntre(agendaS, deS, ate)) {
+    const sorteio = acaso(100);
+    const presenca = d > hoje || d >= somarDias(hoje, -2) ? null : sorteio < 84 ? 'compareceu' : sorteio < 93 ? 'faltou' : 'desmarcou';
+    await db.execute({
+      sql: 'INSERT INTO sessoes (id, paciente_id, data, presenca, criado_em) VALUES (?, ?, ?, ?, ?)',
+      args: [crypto.randomUUID(), id, d, presenca, agora],
+    });
+    sessoes++;
+  }
 }
 
 await db.execute({
@@ -209,4 +248,4 @@ await db.execute({
   args: [],
 });
 
-console.log(`Exemplo criado em local.db: ${pacientes.length} pacientes e ${cobrancas} cobranças (hoje = ${hoje}).`);
+console.log(`Exemplo criado em local.db: ${pacientes.length} pacientes, ${cobrancas} cobranças e ${sessoes} sessões (hoje = ${hoje}).`);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cpfValido, idade, iniciais, lerDataBr, lerNumero, mascaraCep, mascaraCpf, mascaraMoeda, mascaraTelefone, moedaParaCampo, reais } from './formato';
+import { cpfValido, horaValida, idade, iniciais, lerDataBr, lerNumero, mascaraCep, mascaraCpf, mascaraHora, mascaraMoeda, mascaraTelefone, moedaParaCampo, reais } from './formato';
 import { linkWhatsapp, montarMensagem } from './mensagem';
 import { situacao } from './dominio';
 
@@ -110,5 +110,19 @@ describe('mensagem de cobrança', () => {
     expect(montarMensagem('Oi {nome}. {pix}Obrigada', { nome: 'Ana', valor: 1, vencimento: '2026-01-01' }, { chavePix: null })).toBe(
       'Oi Ana. Obrigada',
     );
+  });
+});
+
+describe('horário da sessão', () => {
+  it('mascara HH:MM enquanto digita e só aceita horário possível', () => {
+    expect(mascaraHora('9')).toBe('9');
+    expect(mascaraHora('14')).toBe('14');
+    expect(mascaraHora('143')).toBe('14:3');
+    expect(mascaraHora('14:305')).toBe('14:30');
+    expect(horaValida('14:30')).toBe(true);
+    expect(horaValida('09:00')).toBe(true);
+    expect(horaValida('24:00')).toBe(false);
+    expect(horaValida('9:00')).toBe(false);
+    expect(horaValida('14:3')).toBe(false);
   });
 });

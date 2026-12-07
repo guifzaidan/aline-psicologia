@@ -10,6 +10,10 @@ const valido = {
   frequencia: 'semanal' as const,
   dia: 3,
   inicio: '2026-11-22',
+  sessaoFrequencia: 'semanal' as const,
+  sessaoDia: 3,
+  sessaoInicio: '2026-11-22',
+  sessaoHora: '',
 };
 
 describe('validação do paciente', () => {
@@ -26,6 +30,14 @@ describe('validação do paciente', () => {
   it('mensal pede o dia do vencimento; quinzenal não pede dia', () => {
     expect(validarPaciente({ ...valido, frequencia: 'mensal', dia: null }).dia).toBe('Escolha o dia do vencimento.');
     expect(validarPaciente({ ...valido, frequencia: 'quinzenal', dia: null }).dia).toBeUndefined();
+  });
+
+  it('a agenda de atendimento pede o dia da sessão e aceita horário vazio ou completo', () => {
+    const erros = validarPaciente({ ...valido, sessaoDia: null, sessaoHora: '25:00' });
+    expect(Object.keys(erros)).toEqual(['sessaoDia', 'sessaoHora']);
+    expect(erros.sessaoDia).toBe('Escolha o dia da semana da sessão.');
+    expect(validarPaciente({ ...valido, sessaoFrequencia: 'quinzenal', sessaoDia: null, sessaoHora: '14:30' })).toEqual({});
+    expect(resumoErros({ valor: 'x', sessaoHora: 'y' })).toBe('Confira os campos em vermelho: Horário e Valor.');
   });
 
   it('campos opcionais só dão erro se preenchidos errado', () => {

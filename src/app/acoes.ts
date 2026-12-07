@@ -6,9 +6,9 @@ import { refresh } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { partes, hoje as hojeSP } from '@/lib/calendario';
-import { cpfValido, soDigitos } from '@/lib/formato';
+import { cpfValido, horaValida, soDigitos } from '@/lib/formato';
 import { banco, novoId } from '@/lib/servidor/banco';
-import { gerarCobrancas, horizontePadrao, lerAvisos, lerConfig, lerFichaPaciente } from '@/lib/servidor/dados';
+import { gerarCobrancas, gerarSessoes, horizontePadrao, inicioSessoes, lerAvisos, lerConfig, lerFichaPaciente } from '@/lib/servidor/dados';
 import { chavesVapid, enviarParaTodos, montarAvisoDiario } from '@/lib/servidor/push';
 import { apagarSessao, exigirSessao, gravarSessao, senhaConfere, senhaConfigurada } from '@/lib/servidor/sessao';
 
@@ -62,6 +62,8 @@ const opcional = z
   .nullish()
   .transform(v => (v && v.trim() ? v.trim() : null));
 
+const frequencia = z.enum(['semanal', 'quinzenal', 'mensal'], { error: 'Escolha a frequência.' });
+
 const esquemaPaciente = z
   .object({
     id: z.string().nullish(),
@@ -84,9 +86,14 @@ const esquemaPaciente = z
     cidade: opcional,
     uf: opcional,
     valor: z.number({ error: 'Informe o valor.' }).positive('O valor precisa ser maior que zero.'),
-    frequencia: z.enum(['semanal', 'quinzenal', 'mensal'], { error: 'Escolha a frequência.' }),
+    frequencia,
     dia: z.number().int().nullable(),
     inicio: data,
+    /** Agenda de atendimento (as sessões): mesma regra da de cobrança. */
+    sessaoFrequencia: frequencia,
+    sessaoDia: z.number().int().nullable(),
+    sessaoInicio: data,
+    sessaoHora: opcional.refine(v => !v || horaValida(v), 'Horário inválido. Use HH:MM.'),
     observacoes: opcional,
     ativo: z.boolean(),
   })
@@ -95,6 +102,10 @@ const esquemaPaciente = z
       ctx.addIssue({ code: 'custom', message: 'Escolha o dia do vencimento.', path: ['dia'] });
     if (p.frequencia === 'semanal' && (p.dia == null || p.dia < 0 || p.dia > 6))
       ctx.addIssue({ code: 'custom', message: 'Escolha o dia da semana.', path: ['dia'] });
+    if (p.sessaoFrequencia === 'mensal' && (p.sessaoDia == null || p.sessaoDia < 1 || p.sessaoDia > 31))
+      ctx.addIssue({ code: 'custom', message: 'Escolha o dia da sessão.', path: ['sessaoDia'] });
+    if (p.sessaoFrequencia === 'semanal' && (p.sessaoDia == null || p.sessaoDia < 0 || p.sessaoDia > 6))
+      ctx.addIssue({ code: 'custom', message: 'Escolha o dia da semana da sessão.', path: ['sessaoDia'] });
   });
 
 export type DadosPaciente = z.input<typeof esquemaPaciente>;
@@ -104,7 +115,11 @@ export async function salvarPaciente(entrada: DadosPaciente): Promise<Resultado<
   const lido = esquemaPaciente.safeParse(entrada);
   if (!lido.success)
     return { ok: false, erro: lido.error.issues[0]?.message ?? 'Confira os dados.', campos: errosPorCampo(lido.error.issues) };
-  const p = { ...lido.data, dia: lido.data.frequencia === 'quinzenal' ? null : lido.data.dia };
+  const p = {
+    ...lido.data,
+    dia: lido.data.frequencia === 'quinzenal' ? null : lido.data.dia,
+    sessaoDia: lido.data.sessaoFrequencia === 'quinzenal' ? null : lido.data.sessaoDia,
+  };
   const cpf = p.cpf ? soDigitos(p.cpf) : null;
   const db = await banco();
   const hojeIso = hojeSP();
@@ -117,10 +132,12 @@ export async function salvarPaciente(entrada: DadosPaciente): Promise<Resultado<
     await db.execute({
       sql: `UPDATE pacientes SET nome = ?, nascimento = ?, cpf = ?, telefone = ?, sexo = ?, cep = ?, logradouro = ?, numero = ?,
               complemento = ?, bairro = ?, cidade = ?, uf = ?, valor = ?, frequencia = ?, dia = ?, inicio = ?,
+              sessao_frequencia = ?, sessao_dia = ?, sessao_inicio = ?, sessao_hora = ?,
               observacoes = ?, ativo = ?, atualizado_em = ? WHERE id = ?`,
       args: [
         p.nome, p.nascimento ?? null, cpf, p.telefone, p.sexo ?? null, p.cep, p.logradouro, p.numero, p.complemento, p.bairro,
-        p.cidade, p.uf, p.valor, p.frequencia, p.dia, p.inicio, p.observacoes, p.ativo ? 1 : 0, agora, p.id,
+        p.cidade, p.uf, p.valor, p.frequencia, p.dia, p.inicio, p.sessaoFrequencia, p.sessaoDia, p.sessaoInicio, p.sessaoHora,
+        p.observacoes, p.ativo ? 1 : 0, agora, p.id,
       ],
     });
     // Foto só muda quando veio no pedido (null remove).
@@ -128,12 +145,13 @@ export async function salvarPaciente(entrada: DadosPaciente): Promise<Resultado<
   } else {
     await db.execute({
       sql: `INSERT INTO pacientes (id, nome, nascimento, cpf, telefone, sexo, foto, cep, logradouro, numero, complemento, bairro,
-              cidade, uf, valor, frequencia, dia, inicio, observacoes, ativo, criado_em, atualizado_em)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              cidade, uf, valor, frequencia, dia, inicio, sessao_frequencia, sessao_dia, sessao_inicio, sessao_hora,
+              observacoes, ativo, criado_em, atualizado_em)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         id, p.nome, p.nascimento ?? null, cpf, p.telefone, p.sexo ?? null, p.foto ?? null, p.cep, p.logradouro, p.numero,
-        p.complemento, p.bairro, p.cidade, p.uf, p.valor, p.frequencia, p.dia, p.inicio, p.observacoes, p.ativo ? 1 : 0,
-        agora, agora,
+        p.complemento, p.bairro, p.cidade, p.uf, p.valor, p.frequencia, p.dia, p.inicio, p.sessaoFrequencia, p.sessaoDia,
+        p.sessaoInicio, p.sessaoHora, p.observacoes, p.ativo ? 1 : 0, agora, agora,
       ],
     });
   }
@@ -151,6 +169,17 @@ export async function salvarPaciente(entrada: DadosPaciente): Promise<Resultado<
     if (!p.id && p.inicio < hojeIso)
       await gerarCobrancas(db, { id, valor: p.valor, frequencia: p.frequencia, dia: p.dia, inicio: p.inicio }, p.inicio, hojeIso);
   }
+
+  // Sessões: o mesmo para a agenda de atendimento. As de hoje em diante ainda sem presença
+  // são refeitas; as marcadas (e as passadas, que podem ser marcadas depois) ficam.
+  const { rows: tinha } = await db.execute({ sql: 'SELECT COUNT(*) AS n FROM sessoes WHERE paciente_id = ?', args: [id] });
+  await db.execute({ sql: 'DELETE FROM sessoes WHERE paciente_id = ? AND presenca IS NULL AND data >= ?', args: [id, hojeIso] });
+  if (p.ativo) {
+    const agenda = { id, frequencia: p.sessaoFrequencia, dia: p.sessaoDia, inicio: p.sessaoInicio };
+    // Quem ainda não tinha sessão começa na semana atual; quem tinha, de hoje em diante.
+    const de = Number(tinha[0].n) ? (p.sessaoInicio > hojeIso ? p.sessaoInicio : hojeIso) : inicioSessoes(p.sessaoInicio, hojeIso);
+    await gerarSessoes(db, agenda, de, horizontePadrao(hojeIso));
+  }
   refresh();
   return { ok: true, dados: { id } };
 }
@@ -161,6 +190,7 @@ export async function excluirPaciente(id: string): Promise<Resultado> {
   await db.batch(
     [
       { sql: 'DELETE FROM cobrancas WHERE paciente_id = ?', args: [id] },
+      { sql: 'DELETE FROM sessoes WHERE paciente_id = ?', args: [id] },
       { sql: 'DELETE FROM pacientes WHERE id = ?', args: [id] },
     ],
     'write',
@@ -208,6 +238,30 @@ export async function dispensarCobranca(id: string, dispensada: boolean): Promis
   await exigirSessao();
   const db = await banco();
   await db.execute({ sql: 'UPDATE cobrancas SET dispensada = ? WHERE id = ? AND pago_em IS NULL', args: [dispensada ? 1 : 0, id] });
+  refresh();
+  return { ok: true };
+}
+
+// ─── Sessões ────────────────────────────────────────────────────────────
+
+const esquemaPresenca = z.object({
+  id: z.string(),
+  /** null: tira a marcação. */
+  presenca: z.enum(['compareceu', 'faltou', 'desmarcou']).nullable(),
+});
+
+/** Marca (ou desmarca) a presença numa sessão. Compareceu e faltou só a partir do dia da sessão. */
+export async function marcarPresenca(entrada: z.input<typeof esquemaPresenca>): Promise<Resultado> {
+  await exigirSessao();
+  const lido = esquemaPresenca.safeParse(entrada);
+  if (!lido.success) return { ok: false, erro: 'Presença inválida.' };
+  const { id, presenca } = lido.data;
+  const db = await banco();
+  const { rows } = await db.execute({ sql: 'SELECT data FROM sessoes WHERE id = ?', args: [id] });
+  if (!rows[0]) return { ok: false, erro: 'Sessão não encontrada.' };
+  if ((presenca === 'compareceu' || presenca === 'faltou') && String(rows[0].data) > hojeSP())
+    return { ok: false, erro: 'A sessão ainda não aconteceu.' };
+  await db.execute({ sql: 'UPDATE sessoes SET presenca = ? WHERE id = ?', args: [presenca, id] });
   refresh();
   return { ok: true };
 }
